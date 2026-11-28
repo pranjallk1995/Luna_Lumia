@@ -185,6 +185,8 @@ export const lumia = {
   addLights: (kind: string, id: number, lightIds: number[]) => post(`/api/${kind}s/${id}/lights`, { light_ids: lightIds }),
   removeLight: (kind: string, id: number, lightId: number) => remove(`/api/${kind}s/${id}/lights/${lightId}`),
   /** Show a pattern on a PC light now: each named key or LED its own color, the rest the background. */
+  /** Play an unsaved scheme on one PC light, effects and all; painting, stopping, or another scheme replaces it. */
+  previewScheme: (lightId: number, scheme: unknown) => post(`/api/lights/${lightId}/preview`, scheme),
   paintLeds: (lightId: number, payload: { color: string; brightness: number; keys: Record<string, string> }) =>
     put(`/api/lights/${lightId}/leds`, payload),
 };

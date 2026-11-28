@@ -1,10 +1,10 @@
 import { Eraser, Keyboard, Monitor, MousePointer2, Paintbrush, Play, Rainbow, Sun } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Light, type Settings } from "../api";
+import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Settings } from "../api";
 import { messageOf, remember, remembered } from "../lib";
 import {
-  isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, viewBox, effectsFromScheme,
+  animatedScheme, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, viewBox, effectsFromScheme,
   type Led, type Pattern,
 } from "../pc";
 import { ColorInput, SectionHead, Slider, Toggle } from "./controls";
@@ -60,21 +60,36 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
   const [pattern, setPattern] = useState<Pattern>({ background: "#000000", brightness: 100, keys: {} });
   const [live, setLive] = useState(true);
   const groups = useMemo(() => layout.data?.groups ?? {}, [layout.data]);
-  // What moves on the pattern: drawn here as it will play; the device shows it once saved and played.
+  // What moves on the pattern, drawn here as it plays; while live the device plays it too.
   const motion = usePatternMotion(leds, pattern, groups);
   const timer = useRef<number | undefined>(undefined);
 
-  // While live, every change reaches the device a moment after the last stroke.
+  // A still pattern is painted; one with an effect plays through the scheme engine, unsaved, so the keys move.
   const send = useCallback(
-    (next: Pattern) => act(() => lumia.paintLeds(light.id, paintPayload(next)), `Could not color ${light.name}.`),
+    (next: Pattern, effects: Effect[]) =>
+      effects.length
+        ? act(() => lumia.previewScheme(light.id, animatedScheme(`${light.name} live`, next, effects)), `Could not play the effect on ${light.name}.`)
+        : act(() => lumia.paintLeds(light.id, paintPayload(next)), `Could not color ${light.name}.`),
     [act, light.id, light.name],
   );
+  // While live, every change reaches the device a moment after the last stroke or effect change.
+  const later = (next: Pattern, effects: Effect[]) => {
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => send(next, effects), 250);
+  };
   const change = (next: Pattern) => {
     setPattern(next);
-    if (!live) return;
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => send(next), 250);
+    if (live) later(next, motion.effects);
   };
+  const moving = JSON.stringify(motion.effects);
+  const sentMotion = useRef(moving);
+  useEffect(() => {
+    if (sentMotion.current === moving) return;
+    sentMotion.current = moving;
+    if (live) later(pattern, motion.effects);
+    // Only a change of effect sends here; strokes send through change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moving]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const schemes = useMemo(() => dashboard.scenes.filter((scheme) => scheme.kind === "keys"), [dashboard.scenes]);
@@ -166,10 +181,10 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
         </div>
         <div className="ll-effect-row">
           <span className="ll-effect-label">Live<small>{live ? `${light.name} follows as you paint` : "paint here, then show it"}</small></span>
-          <Toggle label="Live" hideLabel checked={live} onChange={setLive} />
+          <Toggle label="Live" hideLabel checked={live} onChange={(on) => { setLive(on); if (on) later(pattern, motion.effects); }} />
         </div>
         {!live && (
-          <button className="lv-button" type="button" onClick={() => send(pattern)}>
+          <button className="lv-button" type="button" onClick={() => send(pattern, motion.effects)}>
             <Play size={15} /> Show on {light.name}
           </button>
         )}

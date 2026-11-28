@@ -240,6 +240,11 @@ class LumiaHTTPRoutes:
         self.route("GET", "/api/lights/{item_id}/leds", leds)
         self.route("PUT", "/api/lights/{item_id}/leds", paint_leds)
 
+        async def preview(request: Request):
+            return self.service.scenes.preview(self.path_id(request), await self.payload(request, SceneCreate))
+
+        self.route("POST", "/api/lights/{item_id}/preview", preview)
+
     def _register_collections(self, kind: str) -> None:
         collections, images = self.service.collections, self.service.images
         base = f"/api/{kind}s"

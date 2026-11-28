@@ -139,6 +139,7 @@ class ProxyTests(GatewayTestCase):
             ("PUT", "/api/location"),
             ("PUT", "/api/automations/weather"),
             ("PUT", "/api/automations/music"),
+            ("POST", "/api/lights/3/preview"),
             ("GET", "/api/shortcuts"),
             ("POST", "/api/key-groups"),
             ("PUT", "/api/hotkeys/4"),

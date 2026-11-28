@@ -191,6 +191,29 @@ class SceneServiceTests(unittest.TestCase):
             ("group", 23, [3], False),
         )
 
+    def test_preview_plays_an_unsaved_effect_on_one_light(self):
+        from app.core.models import SceneCreate
+
+        played = []
+        self.engine.play = lambda scene_id, steps, loops, lights: played.append((scene_id, steps, loops, lights))
+        entry = SceneCreate.model_validate({
+            "name": "Keyboard live", "kind": "keys", "loops": True,
+            "steps": [{"color": "#000000", "brightness": 100, "hold_ms": 0,
+                       "keys": {"W": "#FF0000"}, "effects": [{"type": "blink", "keys": ["W"]}]}],
+        })
+        result = self.service.preview(3, entry)
+        scene_id, steps, loops, lights = played[0]
+        self.assertEqual((scene_id, loops, [light["id"] for light in lights]), (0, True, [3]))
+        self.assertEqual(steps[0].effects[0].type, "blink")
+        self.assertEqual(self.control.lights.updates, [(3, {"on": True})])
+        self.assertTrue(result["playing"])
+
+    def test_preview_refuses_a_solid_scheme(self):
+        from app.core.models import SceneCreate
+
+        with self.assertRaises(ValueError):
+            self.service.preview(3, SceneCreate(name="Plain", color="#FF0000", brightness=50))
+
     def test_list_adds_previews_and_cycle_length(self):
         pulse = next(scene for scene in self.service.list() if scene["id"] == 2)
         self.assertEqual(len(pulse["preview_colors"]), 2)

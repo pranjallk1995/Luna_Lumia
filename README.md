@@ -24,12 +24,15 @@ video.</em></p>
 - **Lights:** finds WiZ bulbs on your network and sets power, brightness, color or white (2200–6500 K), for one
   light, a room, a group or everything. **Find moved lights** follows them after a router restart.
 - **Devices:** add, rename and remove lights, rooms and groups, each with a picture; add your own with **Add image**.
-- **Schemes:** solid colors or animated sequences (Candle light, Fireplace, Sunrise, ...) with fades you choose.
+- **Schemes:** solid colors or animated sequences (Candle light, Fireplace, Sunrise, ...) with fades you choose, and
+  effects that blink, strobe, breathe, glow or cycle through every hue.
 - **Schedules and alarms** at fixed times or relative to sunrise and sunset.
 - **Weather:** your assistant looks up the forecast, and the lights take on the sky outside.
 - **Music:** the lights follow the mood of what Luna Vibia plays, and can pulse on the beat.
-- **PC tab:** paint a keyboard key by key and case lights LED by LED, then save the pattern as a scheme; your
-  assistant can design animated per-key patterns too.
+- **PC tab:** paint a keyboard key by key and case lights LED by LED, make them blink, breathe or wave, then save the
+  pattern as a scheme; your assistant can design animated per-key patterns too. Name sets of keys as **shortcut keys**.
+- **Hotkeys:** key combinations pressed anywhere on the PC open an app (VS Code, Edge, Ubuntu, Calculator, ...) or play
+  a scheme, through the iCUE bridge.
 
 <p align="center">
   <img src="docs/images/showcase-rooms.png" alt="Luna Lumia rooms with their lights playing the Candle light scheme" width="900">

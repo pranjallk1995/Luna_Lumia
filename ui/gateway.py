@@ -37,6 +37,7 @@ PROXIED_ROUTES = tuple(
         ("POST", rf"/api/(lights|rooms|groups)/{ID}/background-image"),
         ("GET", rf"/api/lights/{ID}/leds"),
         ("PUT", rf"/api/lights/{ID}/leds"),
+        ("POST", rf"/api/lights/{ID}/preview"),
         ("POST", r"/api/control/(light|group|all|on)"),
         ("POST", r"/api/(rooms|groups)"),
         ("PUT", rf"/api/(rooms|groups)/{ID}(/background)?"),

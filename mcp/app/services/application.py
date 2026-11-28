@@ -900,6 +900,24 @@ class SceneService:
             self.control.lights.update_state(light["id"], on=True)
         return {**summary, "playing": True}
 
+    PREVIEW_ID = 0
+
+    def preview(self, light_id: int, entry: SceneCreate) -> dict[str, Any]:
+        """Play an unsaved scheme on one light, effects and all, so painting shows what saving would.
+
+        Nothing is stored; it plays as scheme 0 until the light is painted, stopped, or given a scheme.
+        """
+        lights = self.control.resolve_targets("light", light_id)
+        if entry.kind == "solid" or not entry.steps:
+            raise ValueError("A preview plays a sequence or per-key scheme")
+        known = self._known_transitions(entry)
+        raw = {"steps": [step.model_dump() for step in entry.steps]}
+        steps = Step.from_scene(raw, known, self._key_groups())
+        self.engine.play(self.PREVIEW_ID, steps, entry.loops, lights)
+        for light in lights:
+            self.control.lights.update_state(light["id"], on=True)
+        return {"light_ids": [light["id"] for light in lights], "playing": True}
+
     def stop(self, target_type: str = "all", target_id: int | None = None) -> dict[str, Any]:
         lights = self.control.resolve_targets(target_type, target_id)
         playing = self.engine.playing()
