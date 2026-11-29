@@ -7,7 +7,7 @@ import {
   animatedScheme, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, viewBox, effectsFromScheme,
   type Led, type Pattern,
 } from "../pc";
-import { ColorInput, SectionHead, Slider, Toggle } from "./controls";
+import { ColorInput, Slider, Toggle } from "./controls";
 import { MotionControls, SaveScene, ShortcutsSection, usePatternMotion } from "./Shortcuts";
 
 const LED_SIZE = 0.9;
@@ -279,8 +279,7 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
   };
 
   return (
-    <section className="ll-pc" aria-labelledby="pc-title">
-      <SectionHead title="PC" id="pc-title" count={pcLights.length} />
+    <section className="ll-pc" aria-label="PC">
       {pcLights.length ? (
         <>
           <div className="ll-pc-devices" role="group" aria-label="PC devices">
