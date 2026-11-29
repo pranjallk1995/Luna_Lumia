@@ -51,39 +51,59 @@ export function FanSpeeds() {
   const act = useAct();
   const pc = (fans.data?.pcs ?? []).find((item) => !item.error && item.fans?.length);
   if (!pc?.fans?.length) return null;
-  const mode = (FAN_MODES.find((item) => item.mode === pc.mode) ?? FAN_MODES[1]).mode;
-  const label = FAN_MODES.find((item) => item.mode === mode)!.label;
-  const preset = pc.presets?.[mode] ?? {};
+  const current = FAN_MODES.find((item) => item.mode === pc.mode) ?? FAN_MODES[1];
+  const preset = pc.presets?.[current.mode] ?? {};
   const floor = pc.floor ?? 25;
   const speeds = pc.fans.map((fan) => preset[fan.id] ?? floor);
   const all = Math.round(speeds.reduce((sum, value) => sum + value, 0) / speeds.length);
+  const same = speeds.every((value) => value === speeds[0]);
   const apply = async (changed: Record<string, number>) => {
-    await act(() => lumia.setFans(mode, changed), "Could not set the fan speed.");
+    await act(() => lumia.setFans(current.mode, changed), "Could not set the fan speed.");
     await fans.refetch();
   };
+  const everyFan = (value: number) => apply(Object.fromEntries(pc.fans!.map((fan) => [fan.id, value])));
   return (
     <details className="ll-pc-more ll-fan-speeds">
-      <summary>Fan speeds · {label}</summary>
-      <p className="lv-caption">
-        Each fan's speed in {label}, kept as that mode's preset. Fans never go below {floor}%, so none stops; the graphics card's fans stay with its driver.
-      </p>
-      <div className="ll-fan-grid">
-        <span className="ll-fan-name ll-fan-all">All fans</span>
-        <Slider label="All fans" icon={Fan} value={all} min={floor} max={100} step={5} unit="%"
-          onCommit={(value) => apply(Object.fromEntries(pc.fans!.map((fan) => [fan.id, value])))} />
+      <summary>
+        Fan speeds <span className="ll-fan-mode-tag"><current.Icon size={13} aria-hidden="true" /> {current.label}</span>
+      </summary>
+      <div className="ll-fan-all">
+        <div className="ll-fan-all-head">
+          <strong>All fans</strong>
+          <span className="ll-meta">{same ? `${all}%` : `${Math.min(...speeds)}–${Math.max(...speeds)}%`}</span>
+        </div>
+        <Slider label="All fans" value={all} min={floor} max={100} step={5} unit="%" onCommit={everyFan} />
+        <div className="ll-fan-steps" role="group" aria-label="Set every fan">
+          {[floor, 50, 75, 100].map((value) => (
+            <button className={same && all === value ? "ll-fan-step ll-fan-step-on" : "ll-fan-step"} type="button" key={value} onClick={() => everyFan(value)}>
+              {value}%
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="ll-fan-tiles">
         {pc.fans.map((fan, index) => (
-          <FanRow key={fan.id} name={fan.name} value={speeds[index]} floor={floor} onCommit={(value) => apply({ [fan.id]: value })} />
+          <FanTile key={fan.id} name={fan.name} value={speeds[index]} floor={floor} onCommit={(value) => apply({ [fan.id]: value })} />
         ))}
       </div>
+      <p className="lv-caption ll-fan-note">
+        Changes are kept as {current.label}'s speeds. No fan goes below {floor}%, so none stops; the graphics card's fans stay with its driver.
+      </p>
     </details>
   );
 }
 
-function FanRow({ name, value, floor, onCommit }: { name: string; value: number; floor: number; onCommit: (value: number) => void }) {
+function FanTile({ name, value, floor, onCommit }: { name: string; value: number; floor: number; onCommit: (value: number) => void }) {
+  // The icon turns faster as the fan does: one turn in 3 s at the floor, in 0.6 s at full speed.
+  const seconds = 3 - ((value - floor) / Math.max(1, 100 - floor)) * 2.4;
   return (
-    <>
-      <span className="ll-fan-name">{name}</span>
+    <div className="ll-fan-tile">
+      <div className="ll-fan-tile-head">
+        <Fan size={22} className="ll-fan-spin" style={{ animationDuration: `${seconds.toFixed(2)}s` }} aria-hidden="true" />
+        <span className="ll-fan-tile-name">{name}</span>
+        <strong className="ll-fan-tile-value">{value}<small>%</small></strong>
+      </div>
       <Slider label={`${name} speed`} value={value} min={floor} max={100} step={5} unit="%" onCommit={onCommit} />
-    </>
+    </div>
   );
 }

@@ -2288,8 +2288,25 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-fans-compact .ll-pc-fan { padding: 0.3rem 0.5rem; border-color: var(--lv-border); }
 .ll-pc-fans-compact .ll-pc-fan-on { border-color: var(--lv-accent); }
 @media (max-width: 1100px) { .ll-pc-fans-compact .ll-pc-fan-name { display: none; } }
-/* PC tab: a speed slider per motherboard fan, two columns of name and slider */
+/* PC tab: fan speeds as an "all fans" bar and a tile per fan whose icon turns with its speed */
 .ll-fan-speeds { margin: 0.5rem 0 0; }
-.ll-fan-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 0.35rem 0.9rem; max-width: 40rem; padding-top: 0.4rem; }
-.ll-fan-name { color: var(--lv-muted); font-size: 0.85rem; }
-.ll-fan-all { color: var(--lv-strong); font-weight: 600; }
+.ll-fan-speeds > summary { display: flex; align-items: center; gap: 0.6rem; }
+.ll-fan-mode-tag { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border: 1px solid var(--lv-border); border-radius: 999px; color: var(--lv-muted); font-size: 0.78rem; font-weight: 500; }
+.ll-fan-all { display: grid; grid-template-columns: max-content minmax(10rem, 1fr) max-content; align-items: center; gap: 0.6rem 1rem; margin-top: 0.6rem; padding: 0.75rem 0.9rem; border: 1px solid var(--lv-border); border-radius: 0.8rem; background: var(--lv-surface); }
+.ll-fan-all-head { display: flex; flex-direction: column; gap: 0.1rem; min-width: 5.5rem; }
+.ll-fan-steps { display: flex; gap: 0.3rem; }
+.ll-fan-step { padding: 0.3rem 0.55rem; border: 1px solid var(--lv-border); border-radius: 0.5rem; background: none; color: inherit; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.ll-fan-step:hover { background: var(--lv-control-hover); }
+.ll-fan-step-on { border-color: var(--lv-accent); color: var(--lv-strong); }
+.ll-fan-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+.ll-fan-tile { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.8rem 0.55rem; border: 1px solid var(--lv-border); border-radius: 0.8rem; background: var(--lv-surface); }
+.ll-fan-tile-head { display: flex; align-items: center; gap: 0.55rem; }
+.ll-fan-tile-name { flex: 1 1 auto; min-width: 0; color: var(--lv-muted); font-size: 0.85rem; }
+.ll-fan-tile-value { font-size: 1.35rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ll-fan-tile-value small { margin-left: 0.1rem; color: var(--lv-muted); font-size: 0.75rem; font-weight: 500; }
+.ll-fan-tile .ll-slider output, .ll-fan-all .ll-slider output { display: none; }
+.ll-fan-speeds .ll-slider input[type="range"] { accent-color: var(--lv-accent); }
+.ll-fan-spin { flex: none; color: var(--lv-accent); animation: ll-spin linear infinite; }
+.ll-fan-note { margin: 0.6rem 0 0; }
+@media (prefers-reduced-motion: reduce) { .ll-fan-spin { animation: none; } }
+@media (max-width: 700px) { .ll-fan-all { grid-template-columns: 1fr; } }
