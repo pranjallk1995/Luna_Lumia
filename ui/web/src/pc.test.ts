@@ -68,8 +68,8 @@ describe("keyboard layout", () => {
   });
 
   it("draws wide keys wide, giving way to their neighbors before a letter key shrinks", () => {
-    expect(at("Q").w).toBeCloseTo(8.6);
-    expect(at("Keyboard 1").w).toBeCloseTo(8.6);
+    expect(at("Q").w).toBeCloseTo(9);
+    expect(at("Keyboard 1").w).toBeCloseTo(9);
     expect(at("Space").w).toBeGreaterThan(20);
     expect(at("Space").x + at("Space").w / 2).toBeLessThanOrEqual(at("Keyboard 2").x - at("Keyboard 2").w / 2);
     expect(at("LeftShift").w).toBeGreaterThan(at("Z").w);

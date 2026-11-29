@@ -1767,7 +1767,7 @@ a {
 .ll-pc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.3rem 1rem; }
 .ll-pc-head h3 { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.95rem; }
 .ll-pc-surface { display: block; width: 100%; user-select: none; touch-action: none; border-radius: 0.6rem; background: #0b0b0b; }
-.ll-pc-keyboard { aspect-ratio: auto; max-height: 24rem; }
+.ll-pc-keyboard { aspect-ratio: auto; max-height: 34rem; }
 .ll-pc-strip { height: 5.5rem; padding: 0.9rem 1rem; }
 .ll-pc-led { cursor: crosshair; }
 .ll-pc-strip .ll-pc-led circle { stroke: rgba(255, 255, 255, 0.28); stroke-width: 0.06; }
@@ -2067,7 +2067,7 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-row-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .ll-pc-row-chips > .ll-meta { min-width: 3.2rem; }
 .ll-pc-title h2 { margin: 0; font-size: 1.1rem; font-weight: 600; }
-.ll-pc-main .ll-pc-surface { border: 0; background: radial-gradient(120% 90% at 50% 0%, #1b1b1b, #0a0a0a 70%); padding: 0.9rem; box-sizing: border-box; }
+.ll-pc-main .ll-pc-surface { border: 0; background: radial-gradient(120% 90% at 50% 0%, #1b1b1b, #0a0a0a 70%); padding: 0.5rem; box-sizing: border-box; }
 .ll-pc-deck { fill: #121212; stroke: rgba(255, 255, 255, 0.08); stroke-width: 0.3; }
 .ll-pc-cap-base { fill: #0b0b0b; stroke: rgba(0, 0, 0, 0.6); stroke-width: 0.2; }
 .ll-pc-cap { stroke: rgba(255, 255, 255, 0.16); stroke-width: 0.15; transition: fill 120ms ease; }
@@ -2088,7 +2088,7 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-chip:hover { background: var(--lv-control-hover); }
 .ll-pc-chip-mine { border: 1px dashed rgba(255, 255, 255, 0.45); }
 .ll-pc-panel {
-  flex: 1 1 19rem; max-width: 25rem; box-sizing: border-box; display: grid; gap: 0.95rem; padding: 1.1rem;
+  flex: 1 1 17rem; max-width: 21rem; box-sizing: border-box; display: grid; gap: 0.95rem; padding: 1.1rem;
   position: sticky; top: 1rem;
 }
 .ll-pc-brush-head { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }

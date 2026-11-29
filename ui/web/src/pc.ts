@@ -51,7 +51,7 @@ const WIDE: Record<string, [number, number]> = {
   RightGui: [1.25, 1], LeftAlt: [1.25, 1], RightAlt: [1.25, 1], Application: [1.25, 1], Fn: [1.25, 1],
   Space: [6.25, 1], Keypad0: [2, 1], KeypadPlus: [1, 2], KeypadEnter: [1, 2],
 };
-const GAP = 0.14;
+const GAP = 0.1;
 
 /** The distance between two neighboring keys' centers: a key unit in the device's layout units. */
 export function keyUnit(leds: Led[]): number {
