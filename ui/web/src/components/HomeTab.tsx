@@ -22,6 +22,7 @@ import {
   tileStatus,
   upcomingSchedule,
   type Tile,
+  roomOf,
 } from "../dashboard";
 import { remember, remembered } from "../lib";
 import { Bulb, ColorChips, ColorInput, Slider, TemperatureChips, Toggle } from "./controls";
@@ -366,13 +367,45 @@ function ControlPanel({ dashboard, settings, selection, onSelect, onClear }: Tab
   );
 }
 
+/** One light: its color and state, its own switch, and a tap to change it alone in the panel. */
+function LightChip({ light, dashboard, selected, onSelect }: { light: Light; dashboard: Dashboard; selected: boolean; onSelect: () => void }) {
+  const control = useControl();
+  const state = lightState(light);
+  const room = roomOf(dashboard, light.id)?.name ?? "No room";
+  const status = state === "on" ? `${shownBrightness(dashboard, light)}%` : state === "offline" ? "Offline" : "Off";
+  return (
+    <div className={`ll-light-chip${state === "on" ? " ll-light-chip-on" : ""}${selected ? " ll-light-chip-selected" : ""}`}>
+      <button className="ll-light-chip-select" type="button" aria-pressed={selected} aria-label={`Select ${light.name}`} onClick={onSelect}>
+        <Bulb color={shownColor(dashboard, light)} state={state} />
+        <span className="ll-light-chip-text">
+          <strong className="ll-truncate" title={light.name}>
+            {light.name}
+          </strong>
+          <span className={state === "offline" ? "ll-now-label ll-bad" : "ll-now-label"}>
+            {room} · {status}
+          </span>
+        </span>
+      </button>
+      <Toggle
+        label={`${light.name} on`}
+        hideLabel
+        checked={state === "on"}
+        disabled={state === "offline"}
+        onChange={(on) => control({ type: "light", id: light.id }, { on }, (other) => other.id === light.id, `Could not update ${light.name}.`)}
+      />
+    </div>
+  );
+}
+
 /** Home's selection is kept by the page, so Schemes plays on the same rooms. */
 export type Selection = { selection: string[]; onSelection: (keys: string[]) => void };
 
 export function HomeTab({ dashboard, settings, selection, onSelection: setSelection }: TabProps & Selection) {
   const tiles = homeTiles(dashboard);
   const rooms = tiles.filter((tile) => tile.target.type === "group");
-  const others = tiles.filter((tile) => tile.target.type === "light");
+  // Every light, grouped by room, then the ones in no room.
+  const roomName = (light: Light) => roomOf(dashboard, light.id)?.name ?? "￿";
+  const lights = [...dashboard.lights].sort((a, b) => roomName(a).localeCompare(roomName(b)) || a.name.localeCompare(b.name));
 
   // A room, group, or light deleted elsewhere drops out of the selection.
   const known = new Set([
@@ -403,21 +436,6 @@ export function HomeTab({ dashboard, settings, selection, onSelection: setSelect
               <RoomTile tile={tile} dashboard={dashboard} selected={current.includes(tile.key)} onSelect={() => toggle(tile.key)} key={tile.key} />
             ))}
           </div>
-          {others.length > 0 && (
-            <>
-              <div className="ll-section-head ll-home-others">
-                <h2>
-                  Other lights <span className="ll-count">{others.length}</span>
-                </h2>
-                <span className="lv-caption ll-inline">In no room</span>
-              </div>
-              <div className="ll-tiles ll-tiles-small">
-                {others.map((tile) => (
-                  <RoomTile tile={tile} dashboard={dashboard} selected={current.includes(tile.key)} onSelect={() => toggle(tile.key)} key={tile.key} />
-                ))}
-              </div>
-            </>
-          )}
           {dashboard.groups.length > 0 && (
             <div className="ll-home-groups">
               <h2>Groups</h2>
@@ -432,6 +450,18 @@ export function HomeTab({ dashboard, settings, selection, onSelection: setSelect
               })}
             </div>
           )}
+          <div className="ll-section-head ll-home-others">
+            <h2>
+              Lights <span className="ll-count">{lights.length}</span>
+            </h2>
+            <span className="lv-caption ll-inline">Switch one on or off, or select it to change it alone</span>
+          </div>
+          <div className="ll-light-chips">
+            {lights.map((light) => {
+              const key = targetKey("light", light.id);
+              return <LightChip light={light} dashboard={dashboard} selected={current.includes(key)} onSelect={() => toggle(key)} key={light.id} />;
+            })}
+          </div>
         </div>
         <ControlPanel dashboard={dashboard} settings={settings} selection={current} onSelect={setSelection} onClear={() => setSelection([])} />
       </div>
