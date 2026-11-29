@@ -2184,3 +2184,22 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-panel .ll-pc-swatch-on { border-color: #f5f5f5; box-shadow: 0 0 0 2px #111 inset, 0 0 12px currentColor; }
 .ll-pc-section-title { color: var(--lv-muted); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
 .ll-pc-panel .ll-pc-actions .lv-button { gap: 0.35rem; padding: 0 0.4rem; font-size: 0.8rem; }
+
+/* Schemes: one toolbar with segmented filters and a search that fills the rest */
+.ll-split-main .ll-filters { gap: 0.4rem; padding: 0.35rem; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-surface); }
+.ll-split-main .ll-filters .ll-chips { gap: 0.2rem; }
+.ll-split-main .ll-filters .ll-choice {
+  display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.5rem; padding: 0 0.8rem;
+  border: 1px solid transparent; border-radius: 0.6rem; background: transparent; color: var(--lv-muted); font-size: 0.8rem; cursor: pointer;
+}
+.ll-split-main .ll-filters .ll-choice:hover { background: var(--lv-control); color: var(--lv-text); }
+.ll-split-main .ll-filters .ll-choice-active { border-color: var(--lv-strong); background: var(--lv-control-hover); color: var(--lv-text); }
+.ll-split-main .ll-filters .ll-count { min-width: 1.4rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: 0.68rem; text-align: center; }
+.ll-split-main .ll-filters .ll-choice-active .ll-count { background: rgba(255, 255, 255, 0.16); color: var(--lv-text); }
+.ll-split-main .ll-search { position: relative; flex: 1 1 13rem; margin-left: auto; }
+.ll-split-main .ll-search > svg { position: absolute; left: 0.75rem; pointer-events: none; }
+.ll-split-main .ll-search .lv-input { width: 100%; min-height: 2.5rem; padding-left: 2.2rem; border-radius: 0.6rem; }
+@media (max-width: 700px) {
+  .ll-split-main .ll-filters .ll-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ll-split-main .ll-search { flex-basis: 100%; }
+}
