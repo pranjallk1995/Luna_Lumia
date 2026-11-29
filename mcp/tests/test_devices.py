@@ -69,7 +69,17 @@ class DeviceTests(unittest.TestCase):
         repo.update_state(1,color="#EE6860")
         repo.update_state(1,color_temp=3000)
         repo.update_state(1,brightness=50)
-        self.assertEqual([values[3] for values in calls],[True,False,False])
+        self.assertEqual([values[6] for values in calls],[True,False,False])
+    def test_painted_keys_stay_until_the_light_is_recolored(self):
+        from app.data.repositories import LightRepository
+        calls=[]
+        repo=LightRepository.__new__(LightRepository)
+        repo.fetch_one=lambda sql,values: calls.append(values)
+        repo.update_state(1,color="#000000",keys={"A":"#FF0000"})
+        repo.update_state(1,color="#EE6860")
+        repo.update_state(1,brightness=50)
+        self.assertEqual([(values[3],values[5]) for values in calls],[(True,True),(False,True),(False,False)])
+        self.assertEqual(calls[0][4].obj,{"A":"#FF0000"})
     def test_discovery_shape(self):
         discovery=WizDiscovery()
         async def fake_probe(ip_address):

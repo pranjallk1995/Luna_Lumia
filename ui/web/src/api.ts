@@ -33,6 +33,8 @@ export type Light = {
   /** Part of an OpenRGB device: a zone (header) number or name, and a range of its LEDs. */
   zone?: string | null;
   leds?: string | null;
+  // Keys or LEDs last painted on a PC light, each its own color.
+  keys?: Record<string, string> | null;
   is_on: boolean;
   brightness: number;
   color: string;

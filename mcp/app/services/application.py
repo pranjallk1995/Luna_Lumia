@@ -144,7 +144,9 @@ class LightControlService:
         step.keys = expand_groups(step.keys, self.key_groups())
         self.stop_sequences([light])
         await self.adapter.apply(light_address(light), on=True, brightness=step.brightness, color=step.color, keys=step.keys)
-        saved = self.lights.update_state(light["id"], on=True, brightness=step.brightness, color=step.color, reachable=True)
+        saved = self.lights.update_state(
+            light["id"], on=True, brightness=step.brightness, color=step.color, reachable=True, keys=step.keys
+        )
         return {"light": saved, "keys": step.keys, "color": step.color}
 
     async def _send(

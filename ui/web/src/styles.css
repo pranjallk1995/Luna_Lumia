@@ -2217,3 +2217,19 @@ li.ll-schedule-paused { opacity: 0.65; }
 
 .ll-dock-head, .ll-dock-quick, .ll-dock-more, .ll-dock-group { min-width: 0; }
 .ll-pc-taken { color: var(--ll-bad); font-size: var(--luna-text-small); }
+
+/* PC tab: saved patterns as even tiles, each with its colors, edit and delete */
+.ll-pc-saved { display: grid; grid-template-columns: 3.2rem minmax(0, 1fr); align-items: start; gap: 0.4rem; }
+.ll-pc-saved > .ll-meta { padding-top: 0.55rem; }
+.ll-pc-saved-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.4rem; max-height: 11rem; overflow-y: auto; }
+.ll-pc-saved-tile { display: flex; align-items: center; gap: 0.1rem; min-width: 0; padding: 0.15rem 0.25rem 0.15rem 0.15rem; border: 1px solid var(--lv-border); border-radius: 0.6rem; background: var(--lv-surface); }
+.ll-pc-saved-tile:hover { border-color: var(--lv-border-strong, rgba(255, 255, 255, 0.25)); }
+.ll-pc-saved-tile.is-playing { border-color: var(--lv-accent); }
+.ll-pc-saved-play { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.4rem; border: 0; border-radius: 0.45rem; background: none; color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; text-align: left; }
+.ll-pc-saved-play:hover { background: var(--lv-control-hover); }
+.ll-pc-saved-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ll-pc-saved-colors { display: inline-flex; flex: none; }
+.ll-pc-saved-colors i { width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-left: -0.15rem; border: 1px solid rgba(0, 0, 0, 0.6); }
+.ll-pc-saved-tile .lv-icon-button { flex: none; opacity: 0.55; }
+.ll-pc-saved-tile:hover .lv-icon-button, .ll-pc-saved-tile .lv-icon-button:focus-visible { opacity: 1; }
+.ll-pc-saved-delete:hover { color: var(--lv-danger, #ff6b6b); }

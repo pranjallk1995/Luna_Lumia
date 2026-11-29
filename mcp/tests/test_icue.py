@@ -414,21 +414,32 @@ class RoutingTests(unittest.TestCase):
             asyncio.run(router.apply(address, color="#FFFFFF"))
         self.assertEqual(calls, ["wiz", "openrgb", "icue"])
 
-    def test_per_led_colors_reach_pc_lights_and_bulbs_get_the_default(self):
+    def test_lights_without_the_keys_show_the_main_key_color(self):
         calls = []
 
         def recorder(kind):
             class Adapter:
                 async def apply(self, address, **state):
-                    calls.append((kind, sorted(state)))
+                    calls.append((kind, state.get("color"), sorted(state.get("keys") or {})))
+
+                async def keys(self, address):
+                    return [{"key": "W"}, {"key": "A"}] if address.endswith("K70") else [{"key": "Logo"}]
 
             return Adapter()
 
         router = LightRouter(recorder("wiz"), recorder("openrgb"), recorder("icue"))
-        for address in ("192.168.1.8", "openrgb://192.168.1.15:6742/Board", "icue://192.168.1.15:6743/K70"):
-            asyncio.run(router.apply(address, color="#000000", brightness=50, keys={"W": "#FF0000"}))
-        self.assertEqual(calls, [("wiz", ["brightness", "color"]), ("openrgb", ["brightness", "color", "keys"]),
-                                 ("icue", ["brightness", "color", "keys"])])
+        keys = {"W": "#ff0000", "A": "#FF0000", "S": "#00FF00", "D": "#000000"}
+        for address in ("192.168.1.8", "openrgb://192.168.1.15:6742/Board", "icue://192.168.1.15:6743/K70",
+                        "icue://192.168.1.15:6743/HARPOON"):
+            asyncio.run(router.apply(address, color="#000000", brightness=50, keys=keys))
+        asyncio.run(router.apply("openrgb://192.168.1.15:6742/Board", color="#000000", keys={"LED 2": "#0000FF"}))
+        self.assertEqual(calls, [
+            ("wiz", "#FF0000", []),
+            ("openrgb", "#FF0000", []),
+            ("icue", "#000000", ["A", "D", "S", "W"]),
+            ("icue", "#FF0000", []),
+            ("openrgb", "#000000", ["LED 2"]),
+        ])
         with self.assertRaisesRegex(ValueError, "PC lights"):
             asyncio.run(router.keys("192.168.1.8"))
 

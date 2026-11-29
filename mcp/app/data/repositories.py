@@ -123,17 +123,22 @@ class LightRepository(Repository):
         color=None,
         color_temp=None,
         reachable=None,
+        keys=None,
     ) -> Row | None:
         # A light shows a color or a temperature; an empty color_temp means the color.
         shows_color = color is not None and color_temp is None
+        # Painted keys stay until the light is given a new color or temperature.
+        repainted = color is not None or color_temp is not None
         return self.fetch_one(
             """UPDATE lights SET is_on=COALESCE(%s,is_on), brightness=COALESCE(%s,brightness),
             color=COALESCE(%s,color),
+            keys=CASE WHEN %s THEN %s WHEN %s THEN NULL ELSE keys END,
             color_temp=CASE WHEN %s THEN NULL ELSE COALESCE(%s,color_temp) END,
             reachable=COALESCE(%s,reachable),
             last_seen=CASE WHEN %s THEN NOW() ELSE last_seen END
             WHERE id=%s RETURNING *""",
-            (on, brightness, color, shows_color, color_temp, reachable, reachable is True, light_id),
+            (on, brightness, color, bool(keys), Jsonb(keys) if keys else None, repainted,
+             shows_color, color_temp, reachable, reachable is True, light_id),
         )
 
     def targets(self, target_type: str, target_id: int | None) -> list[Row]:

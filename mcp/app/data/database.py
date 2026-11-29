@@ -35,6 +35,8 @@ ALTER TABLE lights DROP CONSTRAINT IF EXISTS lights_ip_address_key;
 -- A light may be part of an OpenRGB device: one zone (ARGB header), or a range of its LEDs.
 ALTER TABLE lights ADD COLUMN IF NOT EXISTS zone TEXT;
 ALTER TABLE lights ADD COLUMN IF NOT EXISTS leds TEXT;
+-- The keys or LEDs last painted on a PC light, each its own color; empty once it shows one color.
+ALTER TABLE lights ADD COLUMN IF NOT EXISTS keys JSONB;
 DROP INDEX IF EXISTS lights_address_idx;
 CREATE UNIQUE INDEX IF NOT EXISTS lights_part_idx
     ON lights (ip_address, COALESCE(device, ''), COALESCE(zone, ''), COALESCE(leds, ''));

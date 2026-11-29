@@ -1,4 +1,4 @@
-import { Eraser, Keyboard, Monitor, MousePointer2, PaintBucket, Paintbrush, Play, Rainbow, RotateCcw, Sun } from "lucide-react";
+import { Eraser, Keyboard, Monitor, MousePointer2, PaintBucket, Paintbrush, Pencil, Play, Rainbow, RotateCcw, Sun, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Scheme, type Settings } from "../api";
@@ -9,6 +9,8 @@ import {
 } from "../pc";
 import { ColorInput, Slider, Toggle } from "./controls";
 import { MotionControls, SaveScene, ShortcutsSection, usePatternMotion } from "./Shortcuts";
+import { useToast } from "./Toasts";
+import { schemePayload } from "../dashboard";
 
 const LED_SIZE = 0.9;
 /** Bright colors that RGB keys show well, then white. */
@@ -137,7 +139,7 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
     opened.current = true;
     const playing = dashboard.scenes.find((scheme) => scheme.id === dashboard.playing[light.id]);
     if (playing && show(playing)) return;
-    if (light.is_on && light.color) setPattern({ background: light.color, brightness: light.brightness ?? 100, keys: {} });
+    if (light.is_on && light.color) setPattern(expand({ background: light.color, brightness: light.brightness ?? 100, keys: light.keys ?? {} }));
     // Only once, when the device's keys have loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout.data]);
@@ -176,6 +178,11 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
   const schemes = useMemo(() => dashboard.scenes.filter((scheme) => scheme.kind === "keys"), [dashboard.scenes]);
+  const toast = useToast();
+  const remove = async (scheme: Scheme) => {
+    const removed = await act(() => lumia.delete("scenes", scheme.id), `Could not delete ${scheme.name}.`);
+    if (removed) toast(`${scheme.name} deleted`, { label: "Undo", run: () => act(() => lumia.create("scenes", schemePayload(scheme)), `Could not restore ${scheme.name}.`) });
+  };
   const brushOn = (keys: string[]) => change(paint(pattern, keys, erasing ? pattern.background : brush));
   const pickBrush = (color: string) => { setBrush(color.toUpperCase()); setErasing(false); };
   const yours = new Map(mine.map((group) => [group.name.toLowerCase(), group]));
@@ -227,19 +234,38 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
           </div>
         )}
         {schemes.length > 0 && (
-          <div className="ll-pc-row-chips" role="group" aria-label="Saved patterns">
+          <div className="ll-pc-saved" role="group" aria-label="Saved patterns">
             <span className="ll-meta">Saved</span>
-            {schemes.map((scheme) => (
-              <span className="ll-pc-scheme" key={scheme.id}>
-                <button className="ll-pc-chip" type="button" title={`Play ${scheme.name} on ${light.name}`}
-                  onClick={async () => { if (await act(() => lumia.applyScheme(scheme.id, { type: "light", id: light.id }), `Could not play ${scheme.name}.`)) show(scheme); }}>
-                  <Play size={13} /> {scheme.name}
-                </button>
-                {patternFromScheme(scheme) && (
-                  <button className="ll-link-button" type="button" onClick={() => { const saved = patternFromScheme(scheme)!; setPattern(expand(saved)); motion.load(effectsFromScheme(scheme)); }}>edit</button>
-                )}
-              </span>
-            ))}
+            <div className="ll-pc-saved-grid">
+              {schemes.map((scheme) => {
+                const saved = patternFromScheme(scheme);
+                const colors = saved ? [...new Set([saved.background, ...Object.values(saved.keys)])].slice(0, 6) : [];
+                const playing = dashboard.playing[light.id] === scheme.id;
+                return (
+                  <div className={playing ? "ll-pc-saved-tile is-playing" : "ll-pc-saved-tile"} key={scheme.id}>
+                    <button className="ll-pc-saved-play" type="button" title={`Play ${scheme.name} on ${light.name}`}
+                      onClick={async () => { if (await act(() => lumia.applyScheme(scheme.id, { type: "light", id: light.id }), `Could not play ${scheme.name}.`)) show(scheme); }}>
+                      <Play size={12} aria-hidden="true" />
+                      <span className="ll-pc-saved-name">{scheme.name}</span>
+                      {colors.length > 0 && (
+                        <span className="ll-pc-saved-colors" aria-hidden="true">
+                          {colors.map((color) => <i key={color} style={{ background: color }} />)}
+                        </span>
+                      )}
+                    </button>
+                    {saved && (
+                      <button className="lv-icon-button" type="button" aria-label={`Edit ${scheme.name}`} title="Edit on the keyboard"
+                        onClick={() => { setPattern(expand(saved)); motion.load(effectsFromScheme(scheme)); }}>
+                        <Pencil size={13} />
+                      </button>
+                    )}
+                    <button className="lv-icon-button ll-pc-saved-delete" type="button" aria-label={`Delete ${scheme.name}`} title="Delete" onClick={() => remove(scheme)}>
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
         <details className="ll-pc-more">
