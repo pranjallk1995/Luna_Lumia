@@ -1,5 +1,5 @@
 import { Eraser, Keyboard, Monitor, MousePointer2, Paintbrush, Play, Rainbow, Sun } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Settings } from "../api";
 import { messageOf, remember, remembered } from "../lib";
@@ -16,9 +16,20 @@ const GROUP_LABELS: Record<string, string> = {
   numpad: "Numpad", modifiers: "Modifiers", navigation: "Navigation", media: "Media",
 };
 
-/** Keys or LEDs drawn where they sit; press and drag to paint, as with a brush. */
+/** How bright a color reads, 0 to 1; dark keys read as off and get light labels. */
+function luminance(hex: string): number {
+  const value = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
+  const [r, g, b] = [value >> 16, (value >> 8) & 255, value & 255].map((part) => part / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Keys or LEDs drawn where they sit, as keycaps on a deck that glow in their color; press and drag
+ * to paint, as with a brush. All the glows sit in one blurred layer under the caps, so effects stay smooth.
+ */
 function Surface({ leds, keyboard, pattern, onPaint }: { leds: Led[]; keyboard: boolean; pattern: Pattern; onPaint: (keys: string[]) => void }) {
   const painting = useRef(false);
+  const glowId = `ll-glow-${useId().replace(/:/g, "")}`;
   useEffect(() => {
     const stop = () => (painting.current = false);
     window.addEventListener("pointerup", stop);
@@ -26,21 +37,48 @@ function Surface({ leds, keyboard, pattern, onPaint }: { leds: Led[]; keyboard: 
   }, []);
   const rects = useMemo(() => (keyboard ? keyRects(leds) : leds.map((led) => ({ ...led, w: LED_SIZE, h: LED_SIZE }))), [leds, keyboard]);
   const unit = useMemo(() => (keyboard ? keyUnit(leds) : 1), [leds, keyboard]);
+  const box = viewBox(leds, keyboard);
+  const [bx, by, bw, bh] = box.split(" ").map(Number);
+  const keys = rects.map((led) => {
+    const color = shown(pattern, led.key);
+    const lit = luminance(color) > 0.03;
+    return { ...led, color, lit, ink: luminance(color) > 0.55 ? "#111111" : "#f5f5f5" };
+  });
+  const inset = unit * 0.07;
   return (
-    <svg className={keyboard ? "ll-pc-surface ll-pc-keyboard" : "ll-pc-surface ll-pc-strip"} viewBox={viewBox(leds, keyboard)}
+    <svg className={keyboard ? "ll-pc-surface ll-pc-keyboard" : "ll-pc-surface ll-pc-strip"} viewBox={box}
       role="group" aria-label={keyboard ? "Keyboard keys" : "LEDs"} onPointerLeave={() => (painting.current = false)}>
-      {rects.map((led) => (
-        <g key={led.key} className="ll-pc-led"
-          onPointerDown={(event) => { event.preventDefault(); painting.current = true; onPaint([led.key]); }}
-          onPointerEnter={() => painting.current && onPaint([led.key])}>
-          <title>{led.key}</title>
-          {keyboard ? (
-            <rect x={led.x - led.w / 2} y={led.y - led.h / 2} width={led.w} height={led.h} rx={unit * 0.12} fill={shown(pattern, led.key)} />
+      <defs>
+        <filter id={glowId} x="-20%" y="-60%" width="140%" height="220%">
+          <feGaussianBlur stdDeviation={keyboard ? unit * 0.22 : 0.35} />
+        </filter>
+      </defs>
+      {keyboard && <rect className="ll-pc-deck" x={bx + unit * 0.04} y={by + unit * 0.04} width={bw - unit * 0.08} height={bh - unit * 0.08} rx={unit * 0.3} />}
+      <g filter={`url(#${glowId})`} aria-hidden="true">
+        {keys.filter((key) => key.lit).map((key) =>
+          keyboard ? (
+            <rect key={key.key} x={key.x - key.w / 2} y={key.y - key.h / 2} width={key.w} height={key.h} rx={unit * 0.14} fill={key.color} opacity={0.75} />
           ) : (
-            <circle cx={led.x} cy={led.y} r={led.w / 2} fill={shown(pattern, led.key)} />
-          )}
-          {keyboard && (
-            <text x={led.x} y={led.y} dy="0.35em" textAnchor="middle" fontSize={unit * 0.3} className="ll-pc-label">{keyLabel(led.key)}</text>
+            <circle key={key.key} cx={key.x} cy={key.y} r={key.w * 0.75} fill={key.color} opacity={0.8} />
+          ),
+        )}
+      </g>
+      {keys.map((key) => (
+        <g key={key.key} className={key.lit ? "ll-pc-led ll-pc-led-lit" : "ll-pc-led"}
+          onPointerDown={(event) => { event.preventDefault(); painting.current = true; onPaint([key.key]); }}
+          onPointerEnter={() => painting.current && onPaint([key.key])}>
+          <title>{key.key}</title>
+          {keyboard ? (
+            <>
+              <rect className="ll-pc-cap-base" x={key.x - key.w / 2} y={key.y - key.h / 2} width={key.w} height={key.h} rx={unit * 0.14} />
+              <rect className="ll-pc-cap" x={key.x - key.w / 2 + inset} y={key.y - key.h / 2 + inset * 0.6} width={key.w - inset * 2} height={key.h - inset * 2.2}
+                rx={unit * 0.1} fill={key.lit ? key.color : "#1f1f1f"} />
+              <text x={key.x} y={key.y - inset * 0.4} dy="0.35em" textAnchor="middle" fontSize={unit * 0.27} fill={key.lit ? key.ink : "#a3a3a3"} className="ll-pc-label">
+                {keyLabel(key.key)}
+              </text>
+            </>
+          ) : (
+            <circle cx={key.x} cy={key.y} r={key.w / 2} fill={key.lit ? key.color : "#1f1f1f"} />
           )}
         </g>
       ))}
@@ -101,22 +139,37 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
   if (layout.error) return <p className="lv-alert lv-alert-error">{messageOf(layout.error, `${light.name}'s keys could not be read.`)}</p>;
   if (!layout.data) return <p className="lv-caption">Reading {light.name}'s {light.protocol === "icue" ? "keys" : "LEDs"}…</p>;
 
+  const painted = Object.keys(pattern.keys).length;
+  const what = keyboard ? "keys" : "LEDs";
   return (
     <div className="ll-pc-layout">
       <div className="ll-pc-main">
         <div className="ll-pc-title">
-          <h2>{light.name}</h2>
-          <span className="ll-meta">Press and drag across {keyboard ? "keys" : "LEDs"} to paint them</span>
+          <div>
+            <h2>{light.name}</h2>
+            <span className="ll-meta">
+              {painted ? `${painted} of ${leds.length} ${what} painted` : `${leds.length} ${what}`} · press and drag to paint
+            </span>
+          </div>
+          <div className="ll-pc-live">
+            <span className="ll-effect-label">Live<small>{live ? "follows as you paint" : "paint, then show"}</small></span>
+            <Toggle label="Live" hideLabel checked={live} onChange={(on) => { setLive(on); if (on) later(pattern, motion.effects); }} />
+            {!live && (
+              <button className="lv-button ll-small-button" type="button" onClick={() => send(pattern, motion.effects)}>
+                <Play size={14} /> Show
+              </button>
+            )}
+          </div>
         </div>
         <Surface leds={leds} keyboard={keyboard} pattern={motion.shown} onPaint={brushOn} />
         {Object.keys(groups).length > 0 && (
-          <div className="ll-pc-groups" role="group" aria-label="Paint a group">
-            <span className="ll-meta">Paint a group</span>
+          <div className="ll-pc-row-chips" role="group" aria-label="Paint a group">
+            <span className="ll-meta" title={keyboard ? "Dashed chips are your shortcut keys" : undefined}>Paint</span>
             {Object.entries(groups).map(([group, keys]) => {
               const own = yours.get(group);
               return (
                 <button className={own ? "ll-pc-chip ll-pc-chip-mine" : "ll-pc-chip"} type="button" key={group} onClick={() => brushOn(keys)}
-                  title={own ? `Your shortcut keys: ${keys.join(", ")}` : undefined}>
+                  title={own ? `Your shortcut keys: ${keys.join(", ")}` : `${keys.length} ${what}`}>
                   {own && <span className="ll-shortcut-dot" style={{ background: own.color ?? "var(--lv-muted)" }} aria-hidden="true" />}
                   {own?.name ?? GROUP_LABELS[group] ?? group}
                 </button>
@@ -124,10 +177,9 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
             })}
           </div>
         )}
-        {keyboard && <span className="lv-caption">Dashed chips are your shortcut keys; save the keys you just painted as one below.</span>}
         {schemes.length > 0 && (
-          <div className="ll-pc-groups" role="group" aria-label="Per-key schemes">
-            <span className="ll-meta">Per-key schemes</span>
+          <div className="ll-pc-row-chips" role="group" aria-label="Saved patterns">
+            <span className="ll-meta">Saved</span>
             {schemes.map((scheme) => (
               <span className="ll-pc-scheme" key={scheme.id}>
                 <button className="ll-pc-chip" type="button" title={`Play ${scheme.name} on ${light.name}`}
@@ -141,21 +193,24 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
             ))}
           </div>
         )}
-        <ShortcutsSection dashboard={dashboard} painted={Object.keys(pattern.keys)} />
+        <details className="ll-pc-more">
+          <summary>Shortcut keys and hotkeys</summary>
+          <ShortcutsSection dashboard={dashboard} painted={Object.keys(pattern.keys)} />
+        </details>
       </div>
 
       <aside className="ll-panel ll-pc-panel" aria-label="Brush">
         <div className="ll-pc-brush-head">
+          <span className="ll-pc-brush-swatch" style={{ background: erasing ? pattern.background : brush }} aria-hidden="true" />
           <div><span className="ll-meta">{erasing ? "Eraser" : "Brush"}</span><strong>{erasing ? "Background" : brushName}</strong></div>
-          <ColorInput label="Brush color" value={brush} onCommit={pickBrush} />
-        </div>
-        <div className="ll-segments" role="group" aria-label="Tool">
-          <button className={!erasing ? "ll-segment ll-segment-active" : "ll-segment"} type="button" aria-pressed={!erasing} onClick={() => setErasing(false)}>
-            <Paintbrush size={15} /> Brush
-          </button>
-          <button className={erasing ? "ll-segment ll-segment-active" : "ll-segment"} type="button" aria-pressed={erasing} onClick={() => setErasing(true)}>
-            <Eraser size={15} /> Eraser
-          </button>
+          <div className="ll-segments" role="group" aria-label="Tool">
+            <button className={!erasing ? "ll-segment ll-segment-active" : "ll-segment"} type="button" aria-pressed={!erasing} aria-label="Brush" title="Brush" onClick={() => setErasing(false)}>
+              <Paintbrush size={15} />
+            </button>
+            <button className={erasing ? "ll-segment ll-segment-active" : "ll-segment"} type="button" aria-pressed={erasing} aria-label="Eraser" title="Eraser" onClick={() => setErasing(true)}>
+              <Eraser size={15} />
+            </button>
+          </div>
         </div>
         <div className="ll-pc-swatches" role="group" aria-label="Brush colors">
           {Object.entries(settings.preset_colors).slice(0, 12).map(([hex, label]) => (
@@ -164,32 +219,37 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
           ))}
         </div>
         <label className="ll-pc-field ll-pc-wide">
-          <span>Background <small className="ll-meta">unpainted {keyboard ? "keys" : "LEDs"}</small></span>
-          <ColorInput label="Background color" value={pattern.background} onCommit={(color) => change({ ...pattern, background: color })} />
+          <span>Any color</span>
+          <ColorInput label="Brush color" value={brush} onCommit={pickBrush} />
         </label>
-        <Slider label="Brightness" icon={Sun} min={1} max={100} unit="%" value={pattern.brightness} onCommit={(brightness) => change({ ...pattern, brightness })} />
-        <div className="ll-pc-actions">
-          <button className="lv-button" type="button" onClick={() => change({ ...pattern, keys: Object.fromEntries(leds.map((led) => [led.key, brush])) })}>
-            Fill all
-          </button>
-          <button className="lv-button" type="button" onClick={() => change(rainbow(pattern, leds))}>
-            <Rainbow size={15} /> Rainbow
-          </button>
-          <button className="lv-button" type="button" onClick={() => change({ ...pattern, keys: {} })}>
-            Clear
-          </button>
+
+        <div className="ll-pc-section">
+          <label className="ll-pc-field ll-pc-wide">
+            <span>Unpainted {what}</span>
+            <ColorInput label="Background color" value={pattern.background} onCommit={(color) => change({ ...pattern, background: color })} />
+          </label>
+          <Slider label="Brightness" icon={Sun} min={1} max={100} unit="%" value={pattern.brightness} onCommit={(brightness) => change({ ...pattern, brightness })} />
+          <div className="ll-pc-actions">
+            <button className="lv-button" type="button" onClick={() => change({ ...pattern, keys: Object.fromEntries(leds.map((led) => [led.key, brush])) })}>
+              Fill all
+            </button>
+            <button className="lv-button" type="button" onClick={() => change(rainbow(pattern, leds))}>
+              <Rainbow size={15} /> Rainbow
+            </button>
+            <button className="lv-button" type="button" onClick={() => change({ ...pattern, keys: {} })}>
+              Clear
+            </button>
+          </div>
         </div>
-        <div className="ll-effect-row">
-          <span className="ll-effect-label">Live<small>{live ? `${light.name} follows as you paint` : "paint here, then show it"}</small></span>
-          <Toggle label="Live" hideLabel checked={live} onChange={(on) => { setLive(on); if (on) later(pattern, motion.effects); }} />
-        </div>
-        {!live && (
-          <button className="lv-button" type="button" onClick={() => send(pattern, motion.effects)}>
-            <Play size={15} /> Show on {light.name}
-          </button>
-        )}
-        <MotionControls pattern={pattern} groups={groups} motion={motion} keyboard={keyboard} />
-        <SaveScene light={light} pattern={pattern} motion={motion} />
+
+        <details className="ll-pc-fold" open={Boolean(motion.effect)}>
+          <summary>Effect<span className="ll-meta">{motion.effect ? motion.effect.type : "none"}</span></summary>
+          <MotionControls pattern={pattern} groups={groups} motion={motion} keyboard={keyboard} />
+        </details>
+        <details className="ll-pc-fold">
+          <summary>Save as a scheme</summary>
+          <SaveScene light={light} pattern={pattern} motion={motion} />
+        </details>
       </aside>
     </div>
   );
@@ -217,14 +277,13 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
             {pcLights.map((item) => {
               const Icon = item.protocol === "icue" ? (/mouse/i.test(`${item.name} ${item.device}`) ? MousePointer2 : Keyboard) : Monitor;
               const part = [item.zone && `zone ${item.zone}`, item.leds && `LEDs ${item.leds}`].filter(Boolean).join(" · ");
+              const on = item.id === light.id;
               return (
-                <button className={item.id === light.id ? "ll-pc-device ll-pc-device-on" : "ll-pc-device"} type="button" key={item.id}
-                  aria-pressed={item.id === light.id} onClick={() => choose(item.id)}>
-                  <span className="ll-pc-device-swatch" style={{ background: item.color }} aria-hidden="true"><Icon size={17} /></span>
-                  <span>
-                    <strong>{item.name}</strong>
-                    <span className="ll-meta">{[item.protocol === "icue" ? "iCUE" : "OpenRGB", item.device, part].filter(Boolean).join(" · ")}</span>
-                  </span>
+                <button className={on ? "ll-pc-device ll-pc-device-on" : "ll-pc-device"} type="button" key={item.id} aria-pressed={on} onClick={() => choose(item.id)}
+                  title={[item.protocol === "icue" ? "iCUE" : "OpenRGB", item.device, part].filter(Boolean).join(" · ")}>
+                  <Icon size={16} aria-hidden="true" />
+                  <span className="ll-truncate">{item.name}</span>
+                  <span className="ll-pc-device-dot" style={{ background: item.is_on ? item.color : "transparent" }} aria-hidden="true" />
                 </button>
               );
             })}
