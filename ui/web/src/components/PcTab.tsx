@@ -1,7 +1,7 @@
 import { Eraser, Keyboard, Monitor, MousePointer2, PaintBucket, Paintbrush, Play, Rainbow, RotateCcw, Sun } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Settings } from "../api";
+import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Scheme, type Settings } from "../api";
 import { messageOf, remember, remembered } from "../lib";
 import {
   animatedScheme, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, viewBox, effectsFromScheme,
@@ -106,6 +106,41 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
   const groups = useMemo(() => layout.data?.groups ?? {}, [layout.data]);
   // What moves on the pattern, drawn here as it plays; while live the device plays it too.
   const motion = usePatternMotion(leds, pattern, groups);
+  // Loading what plays already must not send it back to the device as a preview.
+  const quiet = useRef(false);
+
+  /** A scheme's colors by this device's own key names: groups ("wasd") spread to their keys, names in any case. */
+  const expand = useCallback((saved: Pattern): Pattern => {
+    const real = new Map(leds.map((led) => [led.key.toLowerCase(), led.key]));
+    const keys: Record<string, string> = {};
+    for (const [name, color] of Object.entries(saved.keys)) (groups[name] ?? groups[name.toLowerCase()])?.forEach((key) => (keys[key] = color));
+    for (const [name, color] of Object.entries(saved.keys)) {
+      const key = real.get(name.toLowerCase());
+      if (key) keys[key] = color;
+    }
+    return { ...saved, keys };
+  }, [leds, groups]);
+  /** Show a saved scheme's first step, and its effects, on the drawing. */
+  const show = useCallback((scheme: Scheme) => {
+    const saved = patternFromScheme(scheme);
+    if (!saved) return false;
+    quiet.current = true;
+    setPattern(expand(saved));
+    motion.load(effectsFromScheme(scheme));
+    return true;
+  }, [expand, motion]);
+
+  // The drawing opens on what the device shows now: the per-key scheme playing on it, else its color.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || !layout.data) return;
+    opened.current = true;
+    const playing = dashboard.scenes.find((scheme) => scheme.id === dashboard.playing[light.id]);
+    if (playing && show(playing)) return;
+    if (light.is_on && light.color) setPattern({ background: light.color, brightness: light.brightness ?? 100, keys: {} });
+    // Only once, when the device's keys have loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout.data]);
   const timer = useRef<number | undefined>(undefined);
 
   // A still pattern is painted; one with an effect plays through the scheme engine, unsaved, so the keys move.
@@ -130,6 +165,10 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
   useEffect(() => {
     if (sentMotion.current === moving) return;
     sentMotion.current = moving;
+    if (quiet.current) {
+      quiet.current = false;
+      return;
+    }
     if (live) later(pattern, motion.effects);
     // Only a change of effect sends here; strokes send through change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -193,11 +232,11 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
             {schemes.map((scheme) => (
               <span className="ll-pc-scheme" key={scheme.id}>
                 <button className="ll-pc-chip" type="button" title={`Play ${scheme.name} on ${light.name}`}
-                  onClick={() => act(() => lumia.applyScheme(scheme.id, { type: "light", id: light.id }), `Could not play ${scheme.name}.`)}>
+                  onClick={async () => { if (await act(() => lumia.applyScheme(scheme.id, { type: "light", id: light.id }), `Could not play ${scheme.name}.`)) show(scheme); }}>
                   <Play size={13} /> {scheme.name}
                 </button>
                 {patternFromScheme(scheme) && (
-                  <button className="ll-link-button" type="button" onClick={() => { setPattern(patternFromScheme(scheme)!); motion.load(effectsFromScheme(scheme)); }}>edit</button>
+                  <button className="ll-link-button" type="button" onClick={() => { const saved = patternFromScheme(scheme)!; setPattern(expand(saved)); motion.load(effectsFromScheme(scheme)); }}>edit</button>
                 )}
               </span>
             ))}
