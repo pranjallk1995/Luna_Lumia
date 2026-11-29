@@ -47,7 +47,6 @@ function PlaceCard({ collection, dashboard, settings }: TabProps & { collection:
     <article className="ll-place">
       <div className="ll-place-picture" style={imageStyle(collection.effective_image_url)}>
         <span className="ll-place-note">{own ? "Your picture" : collection.effective_image_url ? "Default picture" : "No picture"}</span>
-        <PictureActions kind={kind} id={id} name={collection.name} settings={settings} own={own} />
       </div>
       <div className="ll-place-body">
         <div className="ll-place-name">
