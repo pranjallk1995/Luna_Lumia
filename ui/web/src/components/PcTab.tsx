@@ -10,7 +10,7 @@ import {
 import { ColorInput, SectionHead, Slider, Toggle } from "./controls";
 import { MotionControls, SaveScene, ShortcutsSection, usePatternMotion } from "./Shortcuts";
 
-const LED_SIZE = 0.8;
+const LED_SIZE = 0.9;
 const GROUP_LABELS: Record<string, string> = {
   wasd: "WASD", arrows: "Arrows", letters: "Letters", numbers: "Numbers", function: "F-keys",
   numpad: "Numpad", modifiers: "Modifiers", navigation: "Navigation", media: "Media",

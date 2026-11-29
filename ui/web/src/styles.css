@@ -1768,7 +1768,7 @@ a {
 .ll-pc-head h3 { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.95rem; }
 .ll-pc-surface { display: block; width: 100%; user-select: none; touch-action: none; border-radius: 0.6rem; background: #0b0b0b; }
 .ll-pc-keyboard { aspect-ratio: auto; max-height: 24rem; }
-.ll-pc-strip { height: 3.2rem; padding: 0.4rem 0.6rem; }
+.ll-pc-strip { height: 5.5rem; padding: 0.9rem 1rem; }
 .ll-pc-led { cursor: crosshair; }
 .ll-pc-strip .ll-pc-led circle { stroke: rgba(255, 255, 255, 0.28); stroke-width: 0.06; }
 .ll-pc-strip .ll-pc-led circle { stroke-width: 0.06; }
