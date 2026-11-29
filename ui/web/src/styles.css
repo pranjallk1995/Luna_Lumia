@@ -2254,3 +2254,8 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-fan:disabled { opacity: 0.45; cursor: default; }
 .ll-pc-fan-on { border-color: var(--lv-accent); color: var(--lv-strong); }
 .ll-pc-fans-problem { display: inline-flex; padding: 0 0.35rem; color: var(--lv-danger, #ffb020); }
+/* Home: the fan modes as icon chips in the Now strip; names show from wide screens up */
+.ll-pc-fans-compact { padding: 0; border: 0; background: none; }
+.ll-pc-fans-compact .ll-pc-fan { padding: 0.3rem 0.5rem; border-color: var(--lv-border); }
+.ll-pc-fans-compact .ll-pc-fan-on { border-color: var(--lv-accent); }
+@media (max-width: 1100px) { .ll-pc-fans-compact .ll-pc-fan-name { display: none; } }

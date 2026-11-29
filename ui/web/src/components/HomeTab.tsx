@@ -3,7 +3,7 @@
 import { AlarmClock, ChevronDown, CloudSun, Music, Palette, Play, Power, Square, Sun, Thermometer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { lumia, useAct, useControl, type Automation, type Dashboard, type Light, type LightState, type Settings, type Target } from "../api";
+import { lumia, useAct, useControl, useFans, type Automation, type Dashboard, type Light, type LightState, type Settings, type Target } from "../api";
 import {
   everydaySchemes,
   homeTiles,
@@ -26,6 +26,7 @@ import {
 } from "../dashboard";
 import { remember, remembered } from "../lib";
 import { Bulb, ColorChips, ColorInput, Slider, TemperatureChips, Toggle } from "./controls";
+import { FanModes } from "./FanModes";
 
 type TabProps = { dashboard: Dashboard; settings: Settings };
 
@@ -145,7 +146,21 @@ function NowBar({ dashboard }: { dashboard: Dashboard }) {
           <AutomationButton kind="music" setting={dashboard.automations?.music} />
         </span>
       </div>
+
+      <HomeFans />
     </section>
+  );
+}
+
+/** The PC's fan mode, on Home too; nothing until a PC's bridge has fan control. */
+function HomeFans() {
+  const pcs = useFans().data?.pcs ?? [];
+  if (!pcs.some((pc) => !pc.error || !/no fan modes/i.test(pc.error))) return null;
+  return (
+    <div className="ll-now-cell ll-now-autos">
+      <span className="ll-now-label">PC fans</span>
+      <FanModes compact />
+    </div>
   );
 }
 
