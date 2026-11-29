@@ -391,7 +391,7 @@ function LightChip({ light, dashboard, selected, onSelect }: { light: Light; das
   return (
     <div className={`ll-light-chip${state === "on" ? " ll-light-chip-on" : ""}${selected ? " ll-light-chip-selected" : ""}`}>
       <button className="ll-light-chip-select" type="button" aria-pressed={selected} aria-label={`Select ${light.name}`} onClick={onSelect}>
-        <Bulb color={shownColor(dashboard, light)} state={state} />
+        <Bulb color={shownColor(dashboard, light)} state={state} small />
         <span className="ll-light-chip-text">
           <strong className="ll-truncate" title={light.name}>
             {light.name}
