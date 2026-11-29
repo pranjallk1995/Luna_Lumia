@@ -2,7 +2,7 @@ import { Pencil, Plus, Save, Trash2 } from "lucide-react";
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from "react";
 
 import {
-  lumia, shortcuts, useAct, useShortcutAct, useShortcuts, type Dashboard, type Effect, type Hotkey, type HotkeyPayload, type KeyGroup, type Light, type PcApp,
+  lumia, shortcuts, useAct, useDashboard, useShortcutAct, useShortcuts, type Dashboard, type Effect, type Hotkey, type HotkeyPayload, type KeyGroup, type Light, type PcApp,
 } from "../api";
 import { targetKey, targetOptions } from "../dashboard";
 import { animate, animatedScheme, comboOf, keyLabel, leftToRight, type Led, type Pattern } from "../pc";
@@ -63,10 +63,13 @@ export function SaveScene({ light, pattern, motion }: { light: Light; pattern: P
   const act = useAct();
   const toast = useToast();
   const [name, setName] = useState("");
+  const schemes = useDashboard().data?.scenes ?? [];
+  const named = name.trim();
+  // Names are unique: say so before saving, not with the database's own error after.
+  const clash = named ? schemes.find((scheme) => scheme.name.toLowerCase() === named.toLowerCase()) : undefined;
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    const named = name.trim();
-    if (!named) return;
+    if (!named || clash) return;
     if (await act(() => lumia.create("scenes", animatedScheme(named, pattern, motion.effects)), `Could not save ${named}.`)) {
       toast(`Saved ${named}: play it here, or from Schemes, rooms, schedules and hotkeys`);
       setName("");
@@ -79,7 +82,8 @@ export function SaveScene({ light, pattern, motion }: { light: Light; pattern: P
         <input className="lv-input" value={name} maxLength={100} onChange={(event) => setName(event.target.value)}
           placeholder={motion.effects.length ? `${light.name} ${motion.effects[0].type}` : "Gaming red"} />
       </label>
-      <button className="lv-button ll-lit-button" type="submit" disabled={!name.trim()}>
+      {clash && <span className="ll-pc-taken" role="alert">You already have a scheme called {clash.name}. Pick another name.</span>}
+      <button className="lv-button ll-lit-button" type="submit" disabled={!named || Boolean(clash)}>
         <Save size={16} /> Save scheme
       </button>
       <span className="lv-caption">Saved patterns and their effect show under Per-key schemes here and in Schemes, ready for a schedule or a hotkey.</span>

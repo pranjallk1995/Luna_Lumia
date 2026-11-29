@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 import anyio
+import psycopg
 from mcp.server.fastmcp import FastMCP
 from pydantic import BaseModel, ValidationError
 from starlette.requests import Request
@@ -75,8 +76,30 @@ class LumiaHTTPRoutes:
             return Response(status_code=NO_CONTENT)
         return JSONResponse(cls.json_value(value), status_code=status)
 
+    # What a duplicate means, by the unique constraint the database names.
+    TAKEN = {
+        "scenes_name_key": "You already have a scheme with that name. Pick another name, or edit the one you have.",
+        "light_groups_name_key": "A room or group already has that name. Pick another name.",
+        "transitions_name_key": "You already have a transition with that name. Pick another name.",
+        "key_groups_name_key": "You already have shortcut keys with that name. Pick another name.",
+        "hotkeys_combo_key": "That key combination is already a hotkey. Pick another combination, or edit that hotkey.",
+        "lights_ip_address_key": "A light at that address is already added.",
+        "lights_part_idx": "That light is already added.",
+        "lights_mac_address_idx": "That light is already added.",
+    }
+
+    @classmethod
+    def taken(cls, error: Exception) -> str | None:
+        """A plain sentence for a duplicate name or light, instead of the database's own message."""
+        if not isinstance(error, psycopg.errors.UniqueViolation):
+            return None
+        constraint = getattr(getattr(error, "diag", None), "constraint_name", None) or ""
+        return cls.TAKEN.get(constraint, "That name is already taken. Pick another one.")
+
     @classmethod
     def error(cls, error: Exception) -> Response:
+        if (taken := cls.taken(error)) is not None:
+            return cls.response({"error": taken}, 409)
         if isinstance(error, PermissionError):
             return cls.response({"error": str(error)}, 403)
         if isinstance(error, ValidationError):

@@ -2216,3 +2216,4 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-fold > div:last-child, .ll-pc-fold > form { padding-bottom: 0.9rem; }
 
 .ll-dock-head, .ll-dock-quick, .ll-dock-more, .ll-dock-group { min-width: 0; }
+.ll-pc-taken { color: var(--ll-bad); font-size: var(--luna-text-small); }
