@@ -53,6 +53,8 @@ PROXIED_ROUTES = tuple(
         ("DELETE", rf"/api/(transitions|schedules)/{ID}"),
         ("PUT", r"/api/location"),
         ("GET", r"/api/shortcuts"),
+        ("GET", r"/api/fans"),
+        ("PUT", r"/api/fans"),
         ("POST", r"/api/(key-groups|hotkeys)"),
         ("PUT", rf"/api/(key-groups|hotkeys)/{ID}"),
         ("DELETE", rf"/api/(key-groups|hotkeys)/{ID}"),
