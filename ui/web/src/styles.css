@@ -2078,8 +2078,12 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-more, .ll-pc-fold { border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .ll-pc-more > summary, .ll-pc-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.75rem; cursor: pointer; font-size: var(--luna-text-body); list-style: none; }
 .ll-pc-more > summary::-webkit-details-marker, .ll-pc-fold > summary::-webkit-details-marker { display: none; }
-.ll-pc-more > summary::after, .ll-pc-fold > summary::after { content: "+"; color: var(--lv-muted); }
-.ll-pc-more[open] > summary::after, .ll-pc-fold[open] > summary::after { content: "–"; }
+/* A chevron: ^ while folded, turning down when open. */
+.ll-pc-more > summary::after, .ll-pc-fold > summary::after {
+  content: ""; flex: none; width: 0.45rem; height: 0.45rem; margin: 0.25rem 0.2rem 0 0.4rem;
+  border-right: 2px solid var(--lv-muted); border-bottom: 2px solid var(--lv-muted); transform: rotate(-135deg); transition: transform 150ms ease, margin 150ms ease;
+}
+.ll-pc-more[open] > summary::after, .ll-pc-fold[open] > summary::after { margin-top: -0.25rem; transform: rotate(45deg); }
 .ll-pc-fold > summary .ll-meta { margin-left: auto; text-transform: capitalize; }
 .ll-pc-fold .ll-pc-section { border-top: 0; padding-top: 0; }
 .ll-pc-brush-swatch { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 0.6rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 14px rgba(255, 255, 255, 0.08); }
@@ -2203,3 +2207,9 @@ li.ll-schedule-paused { opacity: 0.65; }
   .ll-split-main .ll-filters .ll-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .ll-split-main .ll-search { flex-basis: 100%; }
 }
+
+/* Inside the Effect fold: its summary names the effect, so the picker's own heading goes; two roomy columns */
+.ll-pc-fold .ll-effect-head { display: none; }
+.ll-pc-panel .ll-effect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ll-pc-panel .ll-effect-choice { justify-content: flex-start; gap: 0.5rem; min-width: 0; padding: 0 0.65rem; font-size: 0.8rem; white-space: nowrap; }
+.ll-pc-fold > div:last-child, .ll-pc-fold > form { padding-bottom: 0.9rem; }
