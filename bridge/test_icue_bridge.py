@@ -447,5 +447,68 @@ class HotkeyTests(unittest.TestCase):
             call("GET", "/hotkeys/presses", token="wrong" * 8)
 
 
+class FanModeTests(unittest.TestCase):
+    """The bridge asks the admin fan helper through two files; a thread stands in for the helper here."""
+
+    def setUp(self):
+        import time
+        from pathlib import Path
+        from icue_bridge import FanModes
+
+        self.folder = Path(tempfile.mkdtemp())
+        self.fans = FanModes(self.folder, wait=3)
+        self.stop = threading.Event()
+        self.refuse = None
+        state = self.folder / "fans_state.json"
+
+        def write(mode, ask=None, error=None):
+            state.write_text(json.dumps({"at": time.time(), "id": ask, "mode": mode, "error": error,
+                                         "ready": "standard", "fan_control": True}))
+
+        def helper():
+            write("standard")
+            while not self.stop.wait(0.05):
+                request = self.folder / "fans_request.json"
+                if request.exists():
+                    ask = json.loads(request.read_text())
+                    request.unlink()
+                    write(ask["mode"], ask["id"], self.refuse)
+
+        self.thread = threading.Thread(target=helper, daemon=True)
+        self.thread.start()
+        while not state.exists():
+            time.sleep(0.01)
+
+    def tearDown(self):
+        self.stop.set()
+        self.thread.join()
+
+    def test_mode_is_read_and_set(self):
+        state = self.fans.state()
+        self.assertEqual((state["mode"], state["running"], state["ready"]), ("standard", True, ["standard"]))
+        self.assertEqual(self.fans.set(b'{"mode": "Full_Speed"}')["mode"], "full speed")
+
+    def test_bad_modes_and_refusals_are_said(self):
+        from icue_bridge import ICueUnavailable
+
+        with self.assertRaisesRegex(ValueError, "silent, standard, turbo, full speed"):
+            self.fans.set(b'{"mode": "warp"}')
+        self.refuse = "FanControl has no 'Lumia Turbo.json' configuration yet"
+        with self.assertRaisesRegex(ICueUnavailable, "no 'Lumia Turbo.json'"):
+            self.fans.set(b'{"mode": "turbo"}')
+
+    def test_without_the_helper(self):
+        from pathlib import Path
+        from icue_bridge import FanModes, ICueUnavailable
+
+        with self.assertRaisesRegex(LookupError, "install.ps1 -Fans"):
+            FanModes(Path(tempfile.mkdtemp())).state()
+        (self.folder / "fans_state.json").write_text(json.dumps({"at": 1, "mode": "standard"}))
+        self.stop.set()
+        self.thread.join()
+        with self.assertRaisesRegex(ICueUnavailable, "not running"):
+            self.fans.set(b'{"mode": "silent"}')
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,6 +23,13 @@ anything another program drives; iCUE also lists ASUS boards, which OpenRGB usua
     GET /hotkeys/presses?after=n&wait=s -> {"boot", "seq", "presses": [{"seq", "combo", "at", "opened"?}, ...]}
     GET /apps                       -> [{"app": "vscode", "label": "Visual Studio Code"}, ...]
     POST /apps/<app>/open           -> {"ok": true}
+    GET /fans                       -> {"mode", "modes", "ready", "running", "fan_control", "error"}
+    PUT /fans                       {"mode": "silent" | "standard" | "turbo" | "full speed"}
+
+Fan modes are FanControl configurations ("Lumia Silent.json", ...), loaded by the fan helper
+(lumia_fans.ps1, run as admin at sign-in by ``install.ps1 -Fans``) because FanControl runs as admin.
+``ready`` lists the modes that have a configuration. The bridge asks the helper through
+fans_request.json beside this file and reads fans_state.json, so it never runs as admin itself.
 
 A hotkey in "open" opens that app here, at once, without waiting for Lumia. Apps come only from this
 PC's own list (APPS below, plus "apps" in icue_bridge.json), so Lumia names an app and never sends a
@@ -516,8 +523,66 @@ def parse_keys(body: bytes) -> tuple[tuple[int, int, int] | None, dict[str, tupl
     return (as_rgb(default) if default is not None else None), {key: as_rgb(rgb) for key, rgb in keys.items()}
 
 
-def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None = None):
+FAN_MODES = ("silent", "standard", "turbo", "full speed")
+NO_FAN_HELPER = "Fan control is not set up on this PC: run bridge/install.ps1 -Fans from an admin PowerShell"
+
+
+class FanModes:
+    """The motherboard's fan mode, through the fan helper that runs as admin beside the bridge."""
+
+    def __init__(self, folder: Path, wait: float = 8.0, stale: float = 60.0) -> None:
+        self.request = folder / "fans_request.json"
+        self.state_file = folder / "fans_state.json"
+        self.wait, self.stale = wait, stale
+
+    def state(self) -> dict:
+        for attempt in range(5):  # the helper may be replacing the file just then
+            try:
+                state = json.loads(self.state_file.read_text(encoding="utf-8-sig"))
+                break
+            except FileNotFoundError as error:
+                raise LookupError(NO_FAN_HELPER) from error
+            except (ValueError, PermissionError):
+                time.sleep(0.05)
+        else:
+            raise ICueUnavailable("The fan helper's state could not be read")
+        ready = state.get("ready") or []
+        state["ready"] = [ready] if isinstance(ready, str) else ready  # PowerShell writes a list of one as the item
+        state["running"] = time.time() - float(state.get("at") or 0) < self.stale
+        state["modes"] = list(FAN_MODES)
+        return state
+
+    @staticmethod
+    def parse(body: bytes) -> str:
+        mode = str(json.loads(body or b"{}").get("mode") or "").strip().lower().replace("_", " ").replace("-", " ")
+        mode = "full speed" if mode in ("fullspeed", "full") else mode
+        if mode not in FAN_MODES:
+            raise ValueError(f"Fan mode must be one of: {', '.join(FAN_MODES)}")
+        return mode
+
+    def set(self, body: bytes) -> dict:
+        mode = self.parse(body)
+        if not self.state()["running"]:
+            raise ICueUnavailable("The fan helper is not running: sign out and in, or run install.ps1 -Fans as admin")
+        ask = uuid.uuid4().hex
+        temporary = self.request.with_suffix(".tmp")
+        temporary.write_text(json.dumps({"id": ask, "mode": mode}), encoding="utf-8")
+        temporary.replace(self.request)
+        deadline = time.monotonic() + self.wait
+        while time.monotonic() < deadline:
+            time.sleep(0.2)
+            state = self.state()
+            if state.get("id") == ask:
+                if state.get("error"):
+                    raise ICueUnavailable(state["error"])
+                return state
+        raise ICueUnavailable("The fan helper did not answer")
+
+
+def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None = None,
+                 fans: FanModes | None = None):
     hotkeys = hotkeys or HotkeyListener()
+    fans = fans or FanModes(Path(__file__).resolve().parent)
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -569,6 +634,8 @@ def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None 
                 self.guarded(hotkeys.launcher.list)
             elif self.path == "/devices":
                 self.guarded(lights.list)
+            elif self.path == "/fans":
+                self.guarded(fans.state)
             elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "keys":
                 self.guarded(lambda: lights.keys(unquote(parts[2])))
             else:
@@ -582,6 +649,8 @@ def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None 
                     return hotkeys.set(body.get("combos"), body.get("open"))
 
                 self.guarded(set_hotkeys)
+            elif self.path == "/fans":
+                self.guarded(lambda: fans.set(self.read_body()))
             elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "color":
                 name = unquote(parts[2])
 
@@ -629,7 +698,7 @@ def main() -> None:
     # Bind first: a bridge that is already running must not see a second iCUE session open.
     try:
         hotkeys = HotkeyListener(launcher=AppLauncher(config.apps))
-        server = BridgeServer((config.bind, config.port), make_handler(lights, token, hotkeys))
+        server = BridgeServer((config.bind, config.port), make_handler(lights, token, hotkeys, FanModes(here)))
     except OSError as error:
         log.error("Port %s is taken, is another bridge running? %s", config.port, error)
         raise SystemExit(1) from error

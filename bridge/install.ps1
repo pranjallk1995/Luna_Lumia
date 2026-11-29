@@ -1,7 +1,8 @@
 # Install Luna Lumia's iCUE bridge on this Windows PC. See "PC RGB lights" in the README.
 # Keeps its own Python in -InstallDir, so nothing is installed system-wide.
 # A keeper (lumia_keeper.ps1) starts at sign-in and restarts the bridge, and OpenRGB with
-# its server, whenever either stops listening.
+# its server, whenever either stops listening. -Fans (as admin) also lets Lumia switch the motherboard's
+# fan modes; see install_fans.ps1.
 
 param(
     [string]$InstallDir = "$env:LOCALAPPDATA\LunaLumia\icue-bridge",
@@ -14,6 +15,7 @@ param(
     [switch]$NoFirewall,
     [switch]$NoStartup,
     [switch]$NoStart,
+    [switch]$Fans,
     [switch]$Uninstall
 )
 
@@ -79,6 +81,13 @@ function Get-Verified($Url, $Sha256, $Path) {
 }
 
 if ($Uninstall) {
+    if (Get-ScheduledTask -TaskName "Luna Lumia fans" -ErrorAction SilentlyContinue) {
+        if (Test-Admin) {
+            & (Join-Path $PSScriptRoot "install_fans.ps1") -InstallDir $InstallDir -Uninstall
+        } else {
+            Write-Host "Run this as admin to remove the fan helper: install_fans.ps1 -Uninstall"
+        }
+    }
     Stop-Bridge
     Remove-Item $Shortcut, $OldShortcut -ErrorAction SilentlyContinue
     foreach ($rule in $RuleName, $OpenRGBRuleName) {
@@ -181,6 +190,15 @@ if (-not $NoStart) {
         Write-Host "The bridge did not start. Check $InstallDir\icue_bridge.log and lumia_keeper.log"
     }
     if ($OpenRGB) { Write-Host "The keeper starts OpenRGB's server within a minute if it is not running." }
+}
+
+if ($Fans) {
+    # The motherboard's fan modes: a helper that runs as admin, since ASUS's firmware only answers one.
+    if (Test-Admin) {
+        & (Join-Path $PSScriptRoot "install_fans.ps1") -InstallDir $InstallDir
+    } else {
+        Write-Host "Fan modes need admin. From an admin PowerShell, run: $(Join-Path $PSScriptRoot 'install_fans.ps1')"
+    }
 }
 
 $address = (Get-NetIPConfiguration | Where-Object IPv4DefaultGateway | Select-Object -First 1).IPv4Address.IPAddress

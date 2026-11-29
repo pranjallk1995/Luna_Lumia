@@ -16,6 +16,7 @@ from app.integrations.solid_color import SolidColors
 
 DEFAULT_PORT = 6743
 SCHEME = "icue://"
+FANS_NOT_SET_UP = "This iCUE bridge has no fan modes yet: update it and run bridge/install_fans.ps1 as admin"
 UPDATE_BRIDGE = "This iCUE bridge cannot color single keys yet: update it on the PC with bridge/install.ps1"
 
 # Names a per-key color may use for many keys at once, as iCUE names a full-size keyboard's keys.
@@ -169,6 +170,20 @@ class ICueAdapter:
         """Presses after number ``after``, waiting up to ``wait`` seconds for one; no ``after`` answers at once."""
         query = f"?after={after}&wait={wait:g}" if after is not None else ""
         return self._request(host, port, "GET", f"/hotkeys/presses{query}", timeout=wait + self.timeout)
+
+    def fans(self, host: str, port: int) -> dict:
+        """The PC's fan mode, from FanControl through the bridge: {"mode", "modes", "ready", "running", "error"}."""
+        try:
+            return self._request(host, port, "GET", "/fans")
+        except LookupError as error:
+            raise LookupError(FANS_NOT_SET_UP if "Not found" in str(error) else str(error)) from error
+
+    def set_fans(self, host: str, port: int, mode: str) -> dict:
+        """Switch the PC's fans to ``mode`` (silent, standard, turbo, full speed); the bridge waits for FanControl."""
+        try:
+            return self._request(host, port, "PUT", "/fans", {"mode": mode}, timeout=12)
+        except LookupError as error:
+            raise LookupError(FANS_NOT_SET_UP if "Not found" in str(error) else str(error)) from error
 
     def apps(self, host: str, port: int) -> list[dict]:
         """The apps the bridge's PC lets a hotkey open, as {"app", "label"}."""

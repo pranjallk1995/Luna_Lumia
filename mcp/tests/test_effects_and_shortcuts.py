@@ -283,3 +283,26 @@ class OpenAppTests(unittest.TestCase):
             HotkeyCreate(combo="Ctrl+Alt+V", action="open", app="C:\\evil.exe")
         hotkey = HotkeyCreate(combo="Ctrl+Alt+V", action="open", app="vscode", target_type="light", target_id=2)
         self.assertEqual((hotkey.target_type, hotkey.target_id), ("all", None))
+
+
+class FanModeTests(unittest.TestCase):
+    def setUp(self):
+        self.icue, self.scenes = FakeICue(), FakeScenes()
+        self.service = ShortcutService(FakeRows(), FakeRows(), self.scenes, self.icue)
+
+    def test_the_pc_fans_are_read_and_switched_through_its_bridge(self):
+        self.icue.fans = lambda host, port: {"mode": "standard", "ready": ["standard"], "running": True, "error": None}
+        self.icue.set_fans = lambda host, port, mode: self.icue.sent.append(("fans", host, mode)) or {"mode": mode}
+        self.assertEqual(self.service.fans()[0]["mode"], "standard")
+        self.assertEqual(self.service.set_fan_mode("Full_Speed")[0]["mode"], "full speed")
+        self.assertEqual(self.icue.sent[-1], ("fans", "192.168.1.5", "full speed"))
+        with self.assertRaisesRegex(ValueError, "silent, standard, turbo, full speed"):
+            self.service.set_fan_mode("warp")
+
+    def test_a_pc_without_fan_control_says_why(self):
+        def missing(host, port):
+            raise LookupError("This iCUE bridge has no fan modes yet")
+
+        self.icue.fans = missing
+        pc = self.service.fans()[0]
+        self.assertEqual((pc["running"], pc["error"]), (False, "This iCUE bridge has no fan modes yet"))

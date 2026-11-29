@@ -1,5 +1,6 @@
 """MCP tools that let LLM clients manage Luna Lumia lights."""
 
+import asyncio
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -854,6 +855,23 @@ class LumiaMCPTools:
             """Delete a hotkey; its combination goes back to the PC's apps."""
             shortcuts().delete_hotkey(hotkey_id)
             return {"deleted": True, "hotkey_id": hotkey_id}
+
+        @server.tool()
+        async def get_fan_mode():
+            """The PC's fan mode (silent, standard, turbo, or full speed), for each PC with an iCUE bridge.
+
+            "ready" lists the modes that have a FanControl configuration ("Lumia Silent.json", ...); "running" is
+            whether the PC's fan helper answers; "error" says why a PC cannot say.
+            """
+            return {"pcs": await asyncio.to_thread(shortcuts().fans)}
+
+        @server.tool()
+        async def set_fan_mode(mode: str, host: str | None = None):
+            """Switch the PC's fans to a mode: "silent", "standard", "turbo", or "full speed".
+
+            Loads the matching FanControl configuration on every PC with an iCUE bridge, or only ``host``.
+            """
+            return {"pcs": await asyncio.to_thread(shortcuts().set_fan_mode, mode, host)}
 
         @server.tool()
         async def press_hotkey(hotkey_id: int):

@@ -26,6 +26,18 @@ LOG = logging.getLogger("uvicorn.error")
 UPDATE_BRIDGE = "This PC's iCUE bridge has no hotkeys yet: update it with bridge/install.ps1"
 
 
+FAN_MODES = ("silent", "standard", "turbo", "full speed")
+
+
+def fan_mode(mode: str) -> str:
+    """A fan mode by any common spelling ("Full_Speed", "fullspeed"), as its name in FAN_MODES."""
+    name = " ".join(str(mode).strip().lower().replace("_", " ").replace("-", " ").split())
+    name = "full speed" if name in ("fullspeed", "full", "max") else name
+    if name not in FAN_MODES:
+        raise ValueError(f"Fan mode must be one of: {', '.join(FAN_MODES)}")
+    return name
+
+
 class ShortcutService:
     def __init__(self, groups: KeyGroupRepository, hotkeys: HotkeyRepository, scenes: Any, icue: ICueAdapter) -> None:
         self.groups, self.hotkeys, self.scenes, self.icue = groups, hotkeys, scenes, icue
@@ -75,6 +87,27 @@ class ShortcutService:
         found = {(str(light["ip_address"]), int(light.get("port") or 6743))
                  for light in self.control.lights.list() if light.get("protocol") == "icue"}
         return sorted(found)
+
+    # Fan modes ----------------------------------------------------------------------------------------------
+
+    def fans(self) -> list[dict[str, Any]]:
+        """Each PC's fan mode, through its bridge and FanControl; a PC that cannot say has an "error"."""
+        found = []
+        for host, port in self.bridges():
+            try:
+                state = self.icue.fans(host, port)
+            except (LookupError, ConnectionError, OSError) as error:
+                state = {"mode": None, "modes": list(FAN_MODES), "ready": [], "running": False, "error": str(error)}
+            found.append({"host": host, "port": port, **state})
+        return found
+
+    def set_fan_mode(self, mode: str, host: str | None = None) -> list[dict[str, Any]]:
+        """Switch the fans of every PC with a bridge (or only ``host``) to a FanControl mode."""
+        mode = fan_mode(mode)
+        bridges = [bridge for bridge in self.bridges() if host in (None, bridge[0])]
+        if not bridges:
+            raise NotFoundError(f"No PC with an iCUE bridge{f' at {host}' if host else ''} among your lights")
+        return [{"host": bridge[0], "port": bridge[1], **self.icue.set_fans(*bridge, mode)} for bridge in bridges]
 
     def combos(self) -> list[str]:
         """The enabled combinations Lumia acts on; ``opens`` has those the bridge opens apps for."""

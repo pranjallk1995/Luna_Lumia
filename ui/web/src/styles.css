@@ -539,7 +539,10 @@ a {
   font-size: var(--luna-text-body);
 }
 
+/* Relative, so absolutely placed children (such as a visually hidden header label) stay inside the scroller
+   instead of escaping it and widening the whole page on a phone. */
 .lv-table-scroll {
+  position: relative;
   overflow-x: auto;
 }
 
@@ -1895,9 +1898,6 @@ a {
 .ll-tile-check { position: absolute; right: 0.75rem; bottom: 0.75rem; width: 1.35rem; height: 1.35rem; border-radius: 50%; background: var(--lv-accent); pointer-events: none; }
 .ll-tile-check::after { content: ""; position: absolute; top: 0.3rem; left: 0.45rem; width: 0.35rem; height: 0.6rem; border: solid #111111; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .ll-home-others { margin-top: 1.1rem; }
-.ll-tiles-small .ll-tile { min-height: 6.5rem; }
-.ll-home-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 1.1rem; }
-.ll-home-groups h2 { margin: 0 0.4rem 0 0; font-size: 1.05rem; font-weight: 650; }
 .ll-light-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.5rem; }
 .ll-light-chip { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding-right: 0.75rem; border: 1px solid var(--lv-border); border-radius: 10px; background: #151515; }
 .ll-light-chip-on { background: #191919; }
@@ -1905,6 +1905,9 @@ a {
 .ll-light-chip-select { display: flex; flex: 1 1 auto; align-items: center; gap: 0.6rem; min-width: 0; min-height: 3.1rem; padding: 0.45rem 0 0.45rem 0.75rem; border: 0; border-radius: 10px 0 0 10px; background: transparent; text-align: left; cursor: pointer; }
 .ll-light-chip-text { display: flex; flex-direction: column; min-width: 0; }
 .ll-light-chip-text strong { font-size: 0.86rem; font-weight: 600; }
+.ll-tiles-small .ll-tile { min-height: 6.5rem; }
+.ll-home-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 1.1rem; }
+.ll-home-groups h2 { margin: 0 0.4rem 0 0; font-size: 1.05rem; font-weight: 650; }
 .ll-group-pick { min-height: 2.4rem; padding: 0.3rem 0.9rem; font-size: var(--luna-text-body); }
 
 .ll-dock { position: sticky; top: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 20rem; gap: 1rem; max-width: 26rem; min-width: 0; box-sizing: border-box; padding: 1rem; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-surface); }
@@ -2240,3 +2243,14 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-saved-tile .lv-icon-button { flex: none; opacity: 0.55; }
 .ll-pc-saved-tile:hover .lv-icon-button, .ll-pc-saved-tile .lv-icon-button:focus-visible { opacity: 1; }
 .ll-pc-saved-delete:hover { color: var(--lv-danger, #ff6b6b); }
+
+/* PC tab: the device strip and the fan mode share the top row; fans wrap under the devices on narrow screens */
+.ll-pc-top { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; }
+.ll-pc-top > .ll-pc-devices { flex: 1 1 28rem; min-width: 0; }
+.ll-pc-fans { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.35rem; border: 1px solid var(--lv-border); border-radius: 0.85rem; background: var(--lv-surface); }
+.ll-pc-fans-label { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0 0.45rem; color: var(--lv-muted); font-size: 0.82rem; }
+.ll-pc-fan { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.65rem; border: 1px solid transparent; border-radius: 0.6rem; background: none; color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.ll-pc-fan:hover:not(:disabled) { background: var(--lv-control-hover); }
+.ll-pc-fan:disabled { opacity: 0.45; cursor: default; }
+.ll-pc-fan-on { border-color: var(--lv-accent); color: var(--lv-strong); }
+.ll-pc-fans-problem { display: inline-flex; padding: 0 0.35rem; color: var(--lv-danger, #ffb020); }

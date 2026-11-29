@@ -1,5 +1,6 @@
 """REST routes used by the Luna Lumia Streamlit dashboard."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from decimal import Decimal
 from typing import Any
@@ -407,6 +408,18 @@ class LumiaHTTPRoutes:
         async def press(request: Request):
             return await shortcuts().press_id(self.path_id(request))
 
+        async def fans(request: Request):
+            return {"pcs": await asyncio.to_thread(shortcuts().fans)}
+
+        async def set_fans(request: Request):
+            body = await request.json()
+            if not isinstance(body, dict):
+                raise ValueError("Send {\"mode\": \"silent\" | \"standard\" | \"turbo\" | \"full speed\"}")
+            pcs = await asyncio.to_thread(shortcuts().set_fan_mode, str(body.get("mode") or ""), body.get("host"))
+            return {"pcs": pcs}
+
+        self.route("GET", "/api/fans", fans)
+        self.route("PUT", "/api/fans", set_fans)
         self.route("GET", "/api/shortcuts", status)
         self.route("POST", "/api/key-groups", add_group, 201)
         self.route("PUT", "/api/key-groups/{item_id}", update_group)

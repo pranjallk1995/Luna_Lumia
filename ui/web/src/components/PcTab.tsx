@@ -1,7 +1,7 @@
-import { Eraser, Keyboard, Monitor, MousePointer2, PaintBucket, Paintbrush, Pencil, Play, Rainbow, RotateCcw, Sun, Trash2 } from "lucide-react";
+import { AlertTriangle, Eraser, Fan, Feather, Gauge, Keyboard, Monitor, MousePointer2, PaintBucket, Paintbrush, Pencil, Play, Rainbow, RotateCcw, Sun, Trash2, Wind, Zap } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
-import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Scheme, type Settings } from "../api";
+import { lumia, useAct, useFans, useLightLeds, useShortcuts, type Dashboard, type Effect, type FanMode, type Light, type Scheme, type Settings } from "../api";
 import { messageOf, remember, remembered } from "../lib";
 import {
   animatedScheme, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, viewBox, effectsFromScheme,
@@ -336,6 +336,47 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
 
 const PC_DEVICE = "ll-pc-device";
 
+const FAN_MODES: { mode: FanMode; label: string; Icon: typeof Fan }[] = [
+  { mode: "silent", label: "Silent", Icon: Feather },
+  { mode: "standard", label: "Standard", Icon: Wind },
+  { mode: "turbo", label: "Turbo", Icon: Gauge },
+  { mode: "full speed", label: "Full speed", Icon: Zap },
+];
+
+/** The PC's fan mode, switched through FanControl; hidden until a PC's bridge has fan control. */
+function FanModes() {
+  const fans = useFans();
+  const act = useAct();
+  const [busy, setBusy] = useState<FanMode | null>(null);
+  const pcs = fans.data?.pcs ?? [];
+  const pc = pcs.find((item) => !item.error) ?? pcs[0];
+  if (!pc || (pc.error && /no fan modes/i.test(pc.error))) return null;
+  const problem = pc.error ?? (!pc.running ? "The fan helper on the PC is not running: sign out and in again, or run install_fans.ps1 as admin." : null);
+  const choose = async (mode: FanMode, label: string) => {
+    setBusy(mode);
+    await act(() => lumia.setFans(mode), `Could not switch the fans to ${label}.`);
+    await fans.refetch();
+    setBusy(null);
+  };
+  return (
+    <div className="ll-pc-fans" role="group" aria-label="Fan mode">
+      <span className="ll-pc-fans-label"><Fan size={15} aria-hidden="true" /> Fans</span>
+      {FAN_MODES.map(({ mode, label, Icon }) => {
+        const ready = pc.ready.includes(mode);
+        const on = pc.mode === mode;
+        return (
+          <button className={on ? "ll-pc-fan ll-pc-fan-on" : "ll-pc-fan"} type="button" key={mode} aria-pressed={on} disabled={!ready || busy !== null}
+            title={ready ? `Fans to ${label}` : `Save a "Lumia ${label}" configuration in FanControl first`} onClick={() => choose(mode, label)}>
+            <Icon size={14} className={busy === mode ? "ll-spin" : undefined} aria-hidden="true" />
+            {label}
+          </button>
+        );
+      })}
+      {problem && <span className="ll-pc-fans-problem" title={problem} role="note" aria-label={problem}><AlertTriangle size={14} aria-hidden="true" /></span>}
+    </div>
+  );
+}
+
 /** Keyboards, mice, and case parts, one at a time, painted key by key or LED by LED; then shortcut keys and hotkeys. */
 export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings: Settings }) {
   const pcLights = dashboard.lights.filter(isPcLight).sort((a, b) => Number(b.protocol === "icue") - Number(a.protocol === "icue") || a.name.localeCompare(b.name));
@@ -351,6 +392,7 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
     <section className="ll-pc" aria-label="PC">
       {pcLights.length ? (
         <>
+          <div className="ll-pc-top">
           <div className="ll-pc-devices" role="group" aria-label="PC devices">
             {pcLights.map((item) => {
               const Icon = item.protocol === "icue" ? (/mouse/i.test(`${item.name} ${item.device}`) ? MousePointer2 : Keyboard) : Monitor;
@@ -365,6 +407,8 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
                 </button>
               );
             })}
+          </div>
+          <FanModes />
           </div>
           <LedEditor light={light} dashboard={dashboard} settings={settings} key={light.id} />
         </>

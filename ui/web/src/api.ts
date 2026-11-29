@@ -191,7 +191,26 @@ export const lumia = {
   previewScheme: (lightId: number, scheme: unknown) => post(`/api/lights/${lightId}/preview`, scheme),
   paintLeds: (lightId: number, payload: { color: string; brightness: number; keys: Record<string, string> }) =>
     put(`/api/lights/${lightId}/leds`, payload),
+  /** Switch the PC's fans to a FanControl mode: silent, standard, turbo, or full speed. */
+  setFans: (mode: FanMode) => put(`/api/fans`, { mode }),
 };
+
+export type FanMode = "silent" | "standard" | "turbo" | "full speed";
+
+/** A PC's fan mode, from FanControl through its iCUE bridge; "ready" are the modes with a configuration. */
+export type FanPc = {
+  host: string;
+  port: number;
+  mode: string | null;
+  modes: FanMode[];
+  ready: FanMode[];
+  running: boolean;
+  fan_control?: boolean;
+  error?: string | null;
+};
+
+export const useFans = () =>
+  useQuery({ queryKey: ["fans"], queryFn: () => request<{ pcs: FanPc[] }>("/api/fans"), refetchInterval: 30_000, retry: 1 });
 
 /** A PC light's keys (keyboards) or LEDs (case parts) with their places, for the PC tab. */
 export const useLightLeds = (lightId: number) =>
