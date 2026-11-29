@@ -168,9 +168,13 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
           </div>
         </div>
         <Surface leds={leds} keyboard={keyboard} pattern={motion.shown} onPaint={brushOn} />
-        {Object.keys(groups).length > 0 && (
+        {leds.length > 0 && (
           <div className="ll-pc-row-chips" role="group" aria-label="Paint a group">
             <span className="ll-meta" title={keyboard ? "Dashed chips are your shortcut keys" : undefined}>Paint</span>
+            <button className="ll-pc-chip" type="button" title={`Every ${keyboard ? "key" : "LED"} with the ${erasing ? "eraser" : "brush"}`}
+              onClick={() => brushOn(leds.map((led) => led.key))}>
+              All {what}
+            </button>
             {Object.entries(groups).map(([group, keys]) => {
               const own = yours.get(group);
               return (
