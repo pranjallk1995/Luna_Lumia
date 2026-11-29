@@ -164,12 +164,12 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Scheme | null>(null);
   const [creating, setCreating] = useState(false);
+  const [picking, setPicking] = useState(false);
 
-  const chips = [
-    ...dashboard.rooms.map((room) => ({ key: targetKey("group", room.id), name: room.name })),
-    ...dashboard.groups.map((group) => ({ key: targetKey("group", group.id), name: `${group.name} group` })),
-    ...dashboard.lights.filter((light) => selection.includes(targetKey("light", light.id))).map((light) => ({ key: targetKey("light", light.id), name: light.name })),
-  ];
+  const roomChips = dashboard.rooms.map((room) => ({ key: targetKey("group", room.id), name: room.name }));
+  const groupChips = dashboard.groups.map((group) => ({ key: targetKey("group", group.id), name: group.name }));
+  const lightChips = dashboard.lights.map((light) => ({ key: targetKey("light", light.id), name: light.name }));
+  const chips = [...roomChips, ...groupChips, ...lightChips];
   const known = new Set(chips.map((chip) => chip.key));
   const current = selection.filter((key) => known.has(key));
   const toggle = (key: string) => onSelection(current.includes(key) ? current.filter((other) => other !== key) : [...current, key]);
@@ -192,18 +192,50 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
   return (
     <>
       <section className="ll-plays-on" aria-label="Plays on">
-        <span className="ll-now-label">Plays on</span>
-        <button className={current.length ? "ll-choice" : "ll-choice ll-choice-active"} type="button" aria-pressed={!current.length} onClick={() => onSelection([])}>
-          Every light that is on
-        </button>
-        {chips.map((chip) => (
-          <button className={current.includes(chip.key) ? "ll-choice ll-choice-active" : "ll-choice"} type="button" aria-pressed={current.includes(chip.key)} key={chip.key} onClick={() => toggle(chip.key)}>
-            {chip.name}
+        <div className="ll-plays-head">
+          <span className="ll-now-text">
+            <span className="ll-now-label">Plays on · the same selection as Home</span>
+            <strong className="ll-truncate" title={current.length ? current.map((key) => chips.find((chip) => chip.key === key)?.name).join(", ") : undefined}>
+              {current.length ? current.map((key) => chips.find((chip) => chip.key === key)?.name).join(", ") : "Every light that is on"}
+            </strong>
+          </span>
+          <span className="ll-now-label ll-plays-count">
+            {count} light{count === 1 ? "" : "s"}
+          </span>
+          {current.length > 0 && (
+            <button className="lv-button ll-small-button" type="button" onClick={() => onSelection([])}>
+              Clear
+            </button>
+          )}
+          <button className="lv-button ll-small-button" type="button" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+            {picking ? "Done" : "Change"}
           </button>
-        ))}
-        <span className="ll-now-label ll-plays-note">
-          {count} light{count === 1 ? "" : "s"} · the same selection as Home
-        </span>
+        </div>
+        {picking && (
+          <div className="ll-plays-picker">
+            {(
+              [
+                ["Rooms", roomChips],
+                ["Groups", groupChips],
+                ["Lights", lightChips],
+              ] as const
+            ).map(
+              ([label, list]) =>
+                list.length > 0 && (
+                  <div className="ll-plays-row" role="group" aria-label={label} key={label}>
+                    <span className="ll-now-label">{label}</span>
+                    <span className="ll-chips">
+                      {list.map((chip) => (
+                        <button className={current.includes(chip.key) ? "ll-choice ll-choice-active" : "ll-choice"} type="button" aria-pressed={current.includes(chip.key)} key={chip.key} onClick={() => toggle(chip.key)}>
+                          {chip.name}
+                        </button>
+                      ))}
+                    </span>
+                  </div>
+                ),
+            )}
+          </div>
+        )}
       </section>
 
       <div className="ll-split">
