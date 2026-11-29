@@ -54,6 +54,8 @@ function SchemeCard({ scheme, dashboard, onPlay, onEdit }: { scheme: Scheme; das
     .map(([lightId]) => Number(lightId));
   const playing = playingOn.length > 0;
   const moving = scheme.effects?.length ? ` · ${scheme.effects.join(", ")}` : "";
+  // The strip moves the way the scheme's first effect does: flashes, fades, or cycles hues.
+  const fx = (["strobe", "blink", "breathe", "glow", "rainbow"] as const).find((type) => scheme.effects?.includes(type as never));
   const kind = scheme.effects?.length ? "Effect · " : { solid: "Solid · ", sequence: "Sequence · ", keys: "Per key · " }[scheme.kind];
 
   const stop = () =>
@@ -67,42 +69,42 @@ function SchemeCard({ scheme, dashboard, onPlay, onEdit }: { scheme: Scheme; das
 
   return (
     <article className={playing ? "ll-scheme-card ll-scheme-card-on" : "ll-scheme-card"}>
-      <Strip scheme={scheme} dashboard={dashboard} className="ll-card-strip" />
-      <div className="ll-scheme-card-name">
-        <strong className="ll-truncate" title={scheme.name}>
-          {scheme.name}
-        </strong>
-        <span className="ll-now-label ll-truncate" title={`${kind}${schemeDetails(scheme)}${moving}`}>
-          {scheme.is_preset ? "Built-in · " : ""}
-          {kind}
-          {schemeDetails(scheme)}
-          {moving}
+      <button
+        className={`ll-card-play${fx ? ` ll-fx ll-fx-${fx}` : ""}`}
+        type="button"
+        aria-label={playing ? `Stop ${scheme.name}` : `Play ${scheme.name}`}
+        title={playing ? "Stop" : "Play"}
+        onClick={playing ? stop : onPlay}
+      >
+        <Strip scheme={scheme} dashboard={dashboard} className="ll-card-strip" />
+        <span className="ll-card-play-icon" aria-hidden="true">
+          {playing ? <Square size={15} /> : <Play size={16} />}
         </span>
-      </div>
-      <div className="ll-scheme-card-actions">
-        {playing ? (
-          <button className="lv-button ll-small-button ll-grow" type="button" onClick={stop}>
-            <Square size={14} />
-            Stop
-          </button>
-        ) : (
-          <button className="lv-button ll-small-button ll-grow" type="button" onClick={onPlay}>
-            <Play size={14} />
-            Play
-          </button>
-        )}
+        {playing && <span className="ll-card-live">Playing · {places(dashboard, playingOn)}</span>}
+      </button>
+      <div className="ll-scheme-card-row">
+        <div className="ll-scheme-card-name">
+          <strong className="ll-truncate" title={scheme.name}>
+            {scheme.name}
+          </strong>
+          <span className="ll-now-label ll-truncate" title={`${kind}${schemeDetails(scheme)}${moving}`}>
+            {scheme.is_preset ? "Built-in · " : ""}
+            {kind}
+            {schemeDetails(scheme)}
+            {moving}
+          </span>
+        </div>
         {!scheme.is_preset && (
-          <>
+          <span className="ll-scheme-card-actions">
             <button className="lv-icon-button" type="button" aria-label={`Edit ${scheme.name}`} title="Edit" onClick={onEdit}>
-              <Pencil size={15} />
+              <Pencil size={14} />
             </button>
             <button className="lv-icon-button" type="button" aria-label={`Delete ${scheme.name}`} title="Delete" onClick={remove}>
-              <Trash2 size={15} />
+              <Trash2 size={14} />
             </button>
-          </>
+          </span>
         )}
       </div>
-      {playing && <span className="ll-playing-on">Playing on {places(dashboard, playingOn)}</span>}
     </article>
   );
 }
