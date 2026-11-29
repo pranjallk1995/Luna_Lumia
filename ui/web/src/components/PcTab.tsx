@@ -49,7 +49,8 @@ function Surface({ leds, keyboard, pattern, onPaint }: { leds: Led[]; keyboard: 
     <svg className={keyboard ? "ll-pc-surface ll-pc-keyboard" : "ll-pc-surface ll-pc-strip"} viewBox={box}
       role="group" aria-label={keyboard ? "Keyboard keys" : "LEDs"} onPointerLeave={() => (painting.current = false)}>
       <defs>
-        <filter id={glowId} x="-20%" y="-60%" width="140%" height="220%">
+        {/* The blur is sized to the whole drawing, not to the lit keys, so no glow is cut square. */}
+        <filter id={glowId} filterUnits="userSpaceOnUse" x={bx - bw * 0.5} y={by - bh * 2} width={bw * 2} height={bh * 5}>
           <feGaussianBlur stdDeviation={keyboard ? unit * 0.22 : 0.35} />
         </filter>
       </defs>

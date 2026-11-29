@@ -1766,7 +1766,7 @@ a {
 .ll-pc-card { display: grid; gap: 0.8rem; }
 .ll-pc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.3rem 1rem; }
 .ll-pc-head h3 { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.95rem; }
-.ll-pc-surface { display: block; width: 100%; user-select: none; touch-action: none; border-radius: 0.6rem; background: #0b0b0b; }
+.ll-pc-surface { display: block; width: 100%; overflow: visible; user-select: none; touch-action: none; border-radius: 0.6rem; background: #0b0b0b; }
 .ll-pc-keyboard { aspect-ratio: auto; max-height: 34rem; }
 .ll-pc-strip { height: 5.5rem; padding: 0.9rem 1rem; }
 .ll-pc-led { cursor: crosshair; }
