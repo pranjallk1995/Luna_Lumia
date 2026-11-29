@@ -2011,11 +2011,14 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-setup .ll-now-cell .lv-button { flex: none; }
 .ll-row-actions .ll-picture-button { white-space: nowrap; }
 .ll-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.7rem; }
-.ll-place { display: grid; min-width: 0; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 12px; background: #161616; }
+.ll-place { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 12px; background: #161616; }
 .ll-place-picture { position: relative; height: 6.5rem; background-color: #1c1c1c; background-position: center; background-size: cover; }
 .ll-place-note { position: absolute; bottom: 0.5rem; left: 0.6rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(17, 17, 17, 0.72); color: #d4d4d4; font-size: 0.66rem; }
 .ll-place-body { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.65rem 0.75rem; }
 .ll-place-name { display: flex; flex-direction: column; min-width: 0; }
+/* Long names wrap inside the card instead of pushing it wider than its column. */
+.ll-place-name { flex: 1 1 auto; }
+.ll-place .ll-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .ll-place-actions { display: flex; flex: none; align-items: center; gap: 0.25rem; }
 .ll-lights-table table { width: 100%; border-collapse: collapse; }
 .ll-lights-table th { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--lv-border); color: var(--lv-muted); font-size: var(--luna-text-small); font-weight: 500; text-align: left; }
