@@ -3,7 +3,7 @@
 import { AlarmClock, ChevronDown, CloudSun, Music, Palette, Play, Power, Square, Sun, Thermometer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { lumia, useAct, useControl, useFans, type Automation, type Dashboard, type Light, type LightState, type Settings, type Target } from "../api";
+import { lumia, useAct, useControl, useFans, type Automation, type Collection, type Dashboard, type Light, type LightState, type Settings, type Target } from "../api";
 import {
   everydaySchemes,
   homeTiles,
@@ -412,6 +412,42 @@ function LightChip({ light, dashboard, selected, onSelect }: { light: Light; das
   );
 }
 
+/** A group as a short card: how many of its lights are on, a dot per light, its switch; a tap selects it. */
+function GroupChip({ group, dashboard, selected, onSelect }: { group: Collection; dashboard: Dashboard; selected: boolean; onSelect: () => void }) {
+  const control = useControl();
+  const members = dashboard.lights.filter((light) => group.light_ids.includes(light.id));
+  const live = members.filter((light) => light.reachable !== false);
+  const lit = live.filter((light) => light.is_on);
+  const playing = playingScheme(dashboard, lit);
+  const status = !members.length ? "No lights" : lit.length ? `${lit.length} of ${members.length} on` : live.length ? "Off" : "Offline";
+  return (
+    <div className={`ll-light-chip ll-group-chip${lit.length ? " ll-light-chip-on" : ""}${selected ? " ll-light-chip-selected" : ""}`}>
+      <button className="ll-light-chip-select" type="button" aria-pressed={selected} aria-label={`Select ${group.name}`} onClick={onSelect}>
+        <span className="ll-light-chip-text">
+          <strong className="ll-truncate" title={group.name}>
+            {group.name}
+          </strong>
+          <span className="ll-group-chip-line">
+            <span className="ll-tile-dots" aria-hidden="true">
+              {members.slice(0, 6).map((light) => (
+                <Bulb color={shownColor(dashboard, light)} state={lightState(light)} small key={light.id} />
+              ))}
+            </span>
+            <span className="ll-now-label ll-truncate">{playing ? `${status} · ${playing.name}` : status}</span>
+          </span>
+        </span>
+      </button>
+      <Toggle
+        label={`${group.name} on`}
+        hideLabel
+        checked={lit.length > 0}
+        disabled={!live.length}
+        onChange={(on) => control({ type: "group", id: group.id }, { on }, (light) => group.light_ids.includes(light.id) && light.reachable !== false, `Could not update ${group.name}.`)}
+      />
+    </div>
+  );
+}
+
 /** Home's selection is kept by the page, so Schemes plays on the same rooms. */
 export type Selection = { selection: string[]; onSelection: (keys: string[]) => void };
 
@@ -452,18 +488,20 @@ export function HomeTab({ dashboard, settings, selection, onSelection: setSelect
             ))}
           </div>
           {dashboard.groups.length > 0 && (
-            <div className="ll-home-groups">
-              <h2>Groups</h2>
-              {dashboard.groups.map((group) => {
-                const key = targetKey("group", group.id);
-                const active = current.length === 1 && current[0] === key;
-                return (
-                  <button className={active ? "ll-choice ll-choice-active ll-group-pick" : "ll-choice ll-group-pick"} type="button" aria-pressed={active} key={group.id} onClick={() => setSelection(active ? [] : [key])}>
-                    {group.name} <span className="ll-count">{group.light_ids.length}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <>
+              <div className="ll-section-head ll-home-others">
+                <h2>
+                  Groups <span className="ll-count">{dashboard.groups.length}</span>
+                </h2>
+                <span className="lv-caption ll-inline">Lights from different rooms, switched or changed together</span>
+              </div>
+              <div className="ll-light-chips">
+                {dashboard.groups.map((group) => {
+                  const key = targetKey("group", group.id);
+                  return <GroupChip group={group} dashboard={dashboard} selected={current.includes(key)} onSelect={() => toggle(key)} key={group.id} />;
+                })}
+              </div>
+            </>
           )}
           <div className="ll-section-head ll-home-others">
             <h2>

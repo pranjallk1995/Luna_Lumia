@@ -1907,6 +1907,8 @@ a {
 .ll-light-chip-text { display: flex; flex-direction: column; min-width: 0; }
 .ll-light-chip-text strong { font-size: 0.86rem; font-weight: 600; }
 .ll-light-chip-text > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ll-group-chip .ll-light-chip-select { min-height: 3.1rem; }
+.ll-group-chip-line { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
 .ll-tiles-small .ll-tile { min-height: 6.5rem; }
 .ll-home-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 1.1rem; }
 .ll-home-groups h2 { margin: 0 0.4rem 0 0; font-size: 1.05rem; font-weight: 650; }
