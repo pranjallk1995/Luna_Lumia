@@ -1788,8 +1788,11 @@ a {
 
 /* Phones: the tabs move to a bar along the bottom, within thumb reach; see UI_STYLE_GUIDE.md, Phone layout */
 @media (max-width: 700px) {
+  /* Clip, not hidden: nothing inside may widen the document, which would stretch the fixed tab bar
+     past the screen and make the tabs scroll sideways; wide tables keep their own scroller. */
   .lv-page {
     padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    overflow-x: clip;
   }
 
   .lv-nav {
