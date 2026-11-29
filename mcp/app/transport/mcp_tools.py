@@ -858,10 +858,11 @@ class LumiaMCPTools:
 
         @server.tool()
         async def get_fan_mode():
-            """The PC's fan mode (silent, standard, turbo, or full speed), for each PC with an iCUE bridge.
+            """The PC's fan mode (silent, standard, turbo, or full speed) and fans, for each PC with an iCUE bridge.
 
-            "ready" lists the modes that have a FanControl configuration ("Lumia Silent.json", ...); "running" is
-            whether the PC's fan helper answers; "error" says why a PC cannot say.
+            "fans" are the motherboard's fans ({"id", "name"}); "presets" is each mode's speed (percent) per fan
+            id; "floor" is the lowest speed any fan is given, so none stops. "running" is whether the PC's fan
+            helper answers; "error" says why a PC cannot say.
             """
             return {"pcs": await asyncio.to_thread(shortcuts().fans)}
 
@@ -872,6 +873,16 @@ class LumiaMCPTools:
             Loads the matching FanControl configuration on every PC with an iCUE bridge, or only ``host``.
             """
             return {"pcs": await asyncio.to_thread(shortcuts().set_fan_mode, mode, host)}
+
+        @server.tool()
+        async def set_fan_speed(percent: int, fans: list[str] | None = None, mode: str | None = None, host: str | None = None):
+            """Set the PC's fans to a speed in percent, and keep it as that mode's speed.
+
+            fans: names or numbers from get_fan_mode ("Fan #3", "3"); all fans when left out. mode: the preset to
+            change and switch to ("silent", "standard", "turbo", "full speed"); the current mode when left out.
+            Speeds below the PC's floor (25%) are raised to it, so no fan stops.
+            """
+            return {"pcs": await asyncio.to_thread(shortcuts().set_fan_speed, percent, fans, mode, host)}
 
         @server.tool()
         async def press_hotkey(hotkey_id: int):

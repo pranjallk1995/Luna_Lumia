@@ -38,6 +38,15 @@ def fan_mode(mode: str) -> str:
     return name
 
 
+def fan_matches(fan: dict[str, Any], wanted: str) -> bool:
+    """A fan named "Fan #3" answers to "Fan #3", "fan 3", "3", or its id."""
+    wanted = str(wanted).strip().casefold()
+    name = str(fan.get("name") or "").casefold()
+    digits = "".join(ch for ch in name if ch.isdigit())
+    return wanted in (fan.get("id", "").casefold(), name, name.replace("#", "").replace("  ", " "), digits) or (
+        wanted.replace("fan", "").replace("#", "").strip() == digits and digits != "")
+
+
 class ShortcutService:
     def __init__(self, groups: KeyGroupRepository, hotkeys: HotkeyRepository, scenes: Any, icue: ICueAdapter) -> None:
         self.groups, self.hotkeys, self.scenes, self.icue = groups, hotkeys, scenes, icue
@@ -101,13 +110,35 @@ class ShortcutService:
             found.append({"host": host, "port": port, **state})
         return found
 
-    def set_fan_mode(self, mode: str, host: str | None = None) -> list[dict[str, Any]]:
-        """Switch the fans of every PC with a bridge (or only ``host``) to a FanControl mode."""
-        mode = fan_mode(mode)
+    def _fan_bridges(self, host: str | None) -> list[tuple[str, int]]:
         bridges = [bridge for bridge in self.bridges() if host in (None, bridge[0])]
         if not bridges:
             raise NotFoundError(f"No PC with an iCUE bridge{f' at {host}' if host else ''} among your lights")
-        return [{"host": bridge[0], "port": bridge[1], **self.icue.set_fans(*bridge, mode)} for bridge in bridges]
+        return bridges
+
+    def set_fan_mode(self, mode: str, host: str | None = None, speeds: dict[str, int] | None = None) -> list[dict[str, Any]]:
+        """Switch the fans of every PC with a bridge (or only ``host``) to a mode; ``speeds`` (fan id -> percent)
+        changes that mode's preset first."""
+        mode = fan_mode(mode)
+        return [{"host": bridge[0], "port": bridge[1], **self.icue.set_fans(*bridge, mode, speeds)}
+                for bridge in self._fan_bridges(host)]
+
+    def set_fan_speed(self, percent: int, fans: list[str] | None = None, mode: str | None = None,
+                      host: str | None = None) -> list[dict[str, Any]]:
+        """Set some fans (by name, number, or id; all when none) to ``percent`` in ``mode`` (the current one
+        when none), and switch to that mode."""
+        results = []
+        for bridge in self._fan_bridges(host):
+            state = self.icue.fans(*bridge)
+            known = state.get("fans") or []
+            chosen = [fan["id"] for fan in known if not fans or any(fan_matches(fan, wanted) for wanted in fans)]
+            if not chosen:
+                names = ", ".join(fan["name"] for fan in known) or "none found yet"
+                raise ValueError(f"No fan called {', '.join(fans or [])}; the fans are: {names}")
+            target = fan_mode(mode or state.get("mode") or "standard")
+            speeds = {fan: int(percent) for fan in chosen}
+            results.append({"host": bridge[0], "port": bridge[1], **self.icue.set_fans(*bridge, target, speeds)})
+        return results
 
     def combos(self) -> list[str]:
         """The enabled combinations Lumia acts on; ``opens`` has those the bridge opens apps for."""

@@ -178,10 +178,12 @@ class ICueAdapter:
         except LookupError as error:
             raise LookupError(FANS_NOT_SET_UP if "Not found" in str(error) else str(error)) from error
 
-    def set_fans(self, host: str, port: int, mode: str) -> dict:
-        """Switch the PC's fans to ``mode`` (silent, standard, turbo, full speed); the bridge waits for FanControl."""
+    def set_fans(self, host: str, port: int, mode: str, speeds: dict[str, int] | None = None) -> dict:
+        """Switch the PC's fans to ``mode`` (silent, standard, turbo, full speed); ``speeds`` (fan id -> percent)
+        changes that mode's preset first. The bridge waits for FanControl."""
+        body = {"mode": mode, **({"speeds": speeds} if speeds else {})}
         try:
-            return self._request(host, port, "PUT", "/fans", {"mode": mode}, timeout=12)
+            return self._request(host, port, "PUT", "/fans", body, timeout=12)
         except LookupError as error:
             raise LookupError(FANS_NOT_SET_UP if "Not found" in str(error) else str(error)) from error
 

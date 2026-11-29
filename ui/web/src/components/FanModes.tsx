@@ -2,6 +2,7 @@ import { AlertTriangle, Fan, Feather, Gauge, Wind, Zap } from "lucide-react";
 import { useState } from "react";
 
 import { lumia, useAct, useFans, type FanMode } from "../api";
+import { Slider } from "./controls";
 
 const FAN_MODES: { mode: FanMode; label: string; Icon: typeof Fan }[] = [
   { mode: "silent", label: "Silent", Icon: Feather },
@@ -41,5 +42,48 @@ export function FanModes({ compact = false }: { compact?: boolean }) {
       })}
       {problem && <span className="ll-pc-fans-problem" title={problem} role="note" aria-label={problem}><AlertTriangle size={14} aria-hidden="true" /></span>}
     </div>
+  );
+}
+
+/** Each motherboard fan's speed in the current mode, and all of them at once; a change becomes that mode's preset. */
+export function FanSpeeds() {
+  const fans = useFans();
+  const act = useAct();
+  const pc = (fans.data?.pcs ?? []).find((item) => !item.error && item.fans?.length);
+  if (!pc?.fans?.length) return null;
+  const mode = (FAN_MODES.find((item) => item.mode === pc.mode) ?? FAN_MODES[1]).mode;
+  const label = FAN_MODES.find((item) => item.mode === mode)!.label;
+  const preset = pc.presets?.[mode] ?? {};
+  const floor = pc.floor ?? 25;
+  const speeds = pc.fans.map((fan) => preset[fan.id] ?? floor);
+  const all = Math.round(speeds.reduce((sum, value) => sum + value, 0) / speeds.length);
+  const apply = async (changed: Record<string, number>) => {
+    await act(() => lumia.setFans(mode, changed), "Could not set the fan speed.");
+    await fans.refetch();
+  };
+  return (
+    <details className="ll-pc-more ll-fan-speeds">
+      <summary>Fan speeds · {label}</summary>
+      <p className="lv-caption">
+        Each fan's speed in {label}, kept as that mode's preset. Fans never go below {floor}%, so none stops; the graphics card's fans stay with its driver.
+      </p>
+      <div className="ll-fan-grid">
+        <span className="ll-fan-name ll-fan-all">All fans</span>
+        <Slider label="All fans" icon={Fan} value={all} min={floor} max={100} step={5} unit="%"
+          onCommit={(value) => apply(Object.fromEntries(pc.fans!.map((fan) => [fan.id, value])))} />
+        {pc.fans.map((fan, index) => (
+          <FanRow key={fan.id} name={fan.name} value={speeds[index]} floor={floor} onCommit={(value) => apply({ [fan.id]: value })} />
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function FanRow({ name, value, floor, onCommit }: { name: string; value: number; floor: number; onCommit: (value: number) => void }) {
+  return (
+    <>
+      <span className="ll-fan-name">{name}</span>
+      <Slider label={`${name} speed`} value={value} min={floor} max={100} step={5} unit="%" onCommit={onCommit} />
+    </>
   );
 }

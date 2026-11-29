@@ -415,7 +415,10 @@ class LumiaHTTPRoutes:
             body = await request.json()
             if not isinstance(body, dict):
                 raise ValueError("Send {\"mode\": \"silent\" | \"standard\" | \"turbo\" | \"full speed\"}")
-            pcs = await asyncio.to_thread(shortcuts().set_fan_mode, str(body.get("mode") or ""), body.get("host"))
+            speeds = body.get("speeds")
+            if speeds is not None and not (isinstance(speeds, dict) and all(isinstance(value, (int, float)) for value in speeds.values())):
+                raise ValueError("speeds maps fan ids to percents")
+            pcs = await asyncio.to_thread(shortcuts().set_fan_mode, str(body.get("mode") or ""), body.get("host"), speeds)
             return {"pcs": pcs}
 
         self.route("GET", "/api/fans", fans)

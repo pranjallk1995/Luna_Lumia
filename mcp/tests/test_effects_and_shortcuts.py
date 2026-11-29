@@ -292,10 +292,18 @@ class FanModeTests(unittest.TestCase):
 
     def test_the_pc_fans_are_read_and_switched_through_its_bridge(self):
         self.icue.fans = lambda host, port: {"mode": "standard", "ready": ["standard"], "running": True, "error": None}
-        self.icue.set_fans = lambda host, port, mode: self.icue.sent.append(("fans", host, mode)) or {"mode": mode}
+        self.icue.set_fans = lambda host, port, mode, speeds=None: self.icue.sent.append(("fans", host, mode, speeds)) or {"mode": mode}
         self.assertEqual(self.service.fans()[0]["mode"], "standard")
         self.assertEqual(self.service.set_fan_mode("Full_Speed")[0]["mode"], "full speed")
-        self.assertEqual(self.icue.sent[-1], ("fans", "192.168.1.5", "full speed"))
+        self.assertEqual(self.icue.sent[-1], ("fans", "192.168.1.5", "full speed", None))
+        self.icue.fans = lambda host, port: {"mode": "turbo", "fans": [{"id": "/lpc/x/control/0", "name": "Fan #1"},
+                                                                       {"id": "/lpc/x/control/2", "name": "Fan #3"}]}
+        self.service.set_fan_speed(60, ["fan 3"])
+        self.assertEqual(self.icue.sent[-1], ("fans", "192.168.1.5", "turbo", {"/lpc/x/control/2": 60}))
+        self.service.set_fan_speed(40, mode="silent")
+        self.assertEqual(self.icue.sent[-1][2:], ("silent", {"/lpc/x/control/0": 40, "/lpc/x/control/2": 40}))
+        with self.assertRaisesRegex(ValueError, "the fans are: Fan #1, Fan #3"):
+            self.service.set_fan_speed(50, ["Fan #9"])
         with self.assertRaisesRegex(ValueError, "silent, standard, turbo, full speed"):
             self.service.set_fan_mode("warp")
 

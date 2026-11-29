@@ -1,10 +1,14 @@
-# Luna Lumia's fan helper: switches the PC's fan mode (Silent, Standard, Turbo, Full Speed) by loading the
-# matching FanControl configuration ("Lumia Silent.json", ...) with FanControl.exe -c, which changes the
-# configuration of the FanControl already running. FanControl runs as admin, so this helper does too.
+# Luna Lumia's fan helper: sets the PC's fan speeds through FanControl (https://getfancontrol.com).
+#
+# Each mode (Silent, Standard, Turbo, Full Speed) is a preset: a speed in percent for each fan. Switching
+# writes it into a FanControl configuration ("Lumia Silent.json", ...) built from the one FanControl made
+# when it found the fans (userConfig.json), then loads it with FanControl.exe -c, which changes the
+# configuration of the FanControl already running. FanControl runs as admin and keeps its configurations
+# in Program Files, so this helper runs as admin too.
 #
 # install_fans.ps1 copies this to Program Files (so only an admin can change what runs as admin) and starts
-# it at sign-in. The bridge, which runs as you, asks through fans_request.json ({"id", "mode"}) in its
-# folder and reads the answer, and which modes are ready, from fans_state.json there.
+# it at sign-in. The bridge, which runs as you, asks through fans_request.json ({"id", "mode", "speeds"?})
+# in its folder and reads the answer from fans_state.json there. Presets live in fans_presets.json.
 
 param(
     [Parameter(Mandatory = $true)][string]$Folder,
@@ -14,51 +18,98 @@ param(
 $ErrorActionPreference = "Stop"
 $Request = Join-Path $Folder "fans_request.json"
 $StateFile = Join-Path $Folder "fans_state.json"
+$PresetFile = Join-Path $Folder "fans_presets.json"
 $ModeFile = Join-Path $Folder "fans_mode.txt"
 $Log = Join-Path $Folder "lumia_fans.log"
 $Configurations = Join-Path (Split-Path $FanControl) "Configurations"
+$Template = Join-Path $Configurations "userConfig.json"
 $Utf8NoBom = New-Object Text.UTF8Encoding($false)
-# Lumia's mode names and the FanControl configuration each one loads.
-$Configs = [ordered]@{
-    "silent"     = "Lumia Silent.json"
-    "standard"   = "Lumia Standard.json"
-    "turbo"      = "Lumia Turbo.json"
-    "full speed" = "Lumia Full Speed.json"
-}
+$Modes = [ordered]@{ "silent" = "Silent"; "standard" = "Standard"; "turbo" = "Turbo"; "full speed" = "Full Speed" }
+$Defaults = @{ "silent" = 35; "standard" = 55; "turbo" = 80; "full speed" = 100 }
+$Floor = 25  # no fan is ever set below this, so none stops (the CPU fan is one of them)
 
 function Write-Log($text) {
     Add-Content -Path $Log -Value "$(Get-Date -Format s) $text" -Encoding UTF8
 }
 
+function Read-Json($path) {
+    [IO.File]::ReadAllText($path) | ConvertFrom-Json
+}
+
+function Write-Json($path, $value) {
+    $temporary = "$path.tmp"
+    [IO.File]::WriteAllText($temporary, ($value | ConvertTo-Json -Depth 12 -Compress), $Utf8NoBom)
+    Move-Item -Path $temporary -Destination $path -Force
+}
+
+function Get-Fans {
+    # The motherboard's fan outputs FanControl found; the graphics card's fans stay with its driver.
+    if (-not (Test-Path $Template)) { return @() }
+    @((Read-Json $Template).FanControl.Controls | Where-Object { $_.Identifier -like "/lpc/*" } |
+        ForEach-Object { [pscustomobject][ordered]@{ id = $_.Identifier; name = $_.NickName } })
+}
+
+function Get-Presets {
+    $saved = if (Test-Path $PresetFile) { Read-Json $PresetFile } else { $null }
+    $presets = [ordered]@{}
+    foreach ($mode in $Modes.Keys) {
+        $speeds = [ordered]@{}
+        foreach ($fan in Get-Fans) {
+            $value = if ($saved -and $saved.$mode -and $null -ne $saved.$mode.($fan.id)) { [int]$saved.$mode.($fan.id) } else { $Defaults[$mode] }
+            $speeds[$fan.id] = [Math]::Max($Floor, [Math]::Min(100, $value))
+        }
+        $presets[$mode] = $speeds
+    }
+    return $presets
+}
+
 function Get-Mode {
-    if (Test-Path $ModeFile) { return (Get-Content $ModeFile -Raw).Trim() }
+    if (Test-Path $ModeFile) { return ([IO.File]::ReadAllText($ModeFile)).Trim() }
     return $null
 }
 
 function Save-State($id, $problem) {
-    $ready = @($Configs.Keys | Where-Object { Test-Path (Join-Path $Configurations $Configs[$_]) })
     $current = [ordered]@{
         at          = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
         id          = $id
         mode        = Get-Mode
-        ready       = $ready
+        ready       = @(if (Test-Path $Template) { $Modes.Keys } else { @() })
+        fans        = @(Get-Fans)
+        presets     = Get-Presets
+        floor       = $Floor
         fan_control = [bool](Get-Process FanControl -ErrorAction SilentlyContinue)
         error       = $problem
     }
-    $temporary = "$StateFile.tmp"
-    [IO.File]::WriteAllText($temporary, ($current | ConvertTo-Json -Depth 3 -Compress), $Utf8NoBom)
-    Move-Item -Path $temporary -Destination $StateFile -Force
+    Write-Json $StateFile $current
 }
 
-function Set-Mode($mode) {
-    if (-not $Configs.Contains($mode)) { return "Unknown fan mode: $mode" }
+function Set-Mode($mode, $speeds) {
+    if (-not $Modes.Contains($mode)) { return "Unknown fan mode: $mode" }
     if (-not (Test-Path $FanControl)) { return "FanControl is not installed in $FanControl" }
-    $config = $Configs[$mode]
-    if (-not (Test-Path (Join-Path $Configurations $config))) {
-        return "FanControl has no '$config' configuration yet: save one in FanControl's Configurations folder"
+    if (-not (Test-Path $Template)) { return "FanControl has not found the fans yet: open it once as admin" }
+    $presets = Get-Presets
+    if ($speeds) {
+        # New speeds for this mode's fans become its preset.
+        foreach ($property in $speeds.PSObject.Properties) {
+            if ($presets[$mode].Contains($property.Name)) {
+                $presets[$mode][$property.Name] = [Math]::Max($Floor, [Math]::Min(100, [int]$property.Value))
+            }
+        }
+        Write-Json $PresetFile $presets
     }
+    $config = Read-Json $Template
+    foreach ($control in $config.FanControl.Controls) {
+        if ($presets[$mode].Contains($control.Identifier)) {
+            $control.IsHidden = $false
+            $control.Enable = $true
+            $control.ManualControl = $true
+            $control.ManualControlValue = $presets[$mode][$control.Identifier]
+        }
+    }
+    $name = "Lumia $($Modes[$mode]).json"
+    Write-Json (Join-Path $Configurations $name) $config
     # Hands the configuration to the FanControl already running, or starts it with that configuration.
-    Start-Process -FilePath $FanControl -ArgumentList "-c", "`"$config`"", "-m" -WorkingDirectory (Split-Path $FanControl)
+    Start-Process -FilePath $FanControl -ArgumentList "-c", "`"$name`"", "-m" -WorkingDirectory (Split-Path $FanControl)
     [IO.File]::WriteAllText($ModeFile, $mode, $Utf8NoBom)
     return $null
 }
@@ -73,18 +124,18 @@ try {
     while ($true) {
         if (Test-Path $Request) {
             $ask = $null
-            try { $ask = Get-Content $Request -Raw | ConvertFrom-Json } catch { }
+            try { $ask = Read-Json $Request } catch { }
             Remove-Item $Request -ErrorAction SilentlyContinue
             if ($ask) {
                 $lastId = [string]$ask.id
                 $problem = $null
-                try { $problem = Set-Mode ([string]$ask.mode).ToLower() } catch { $problem = $_.Exception.Message }
+                try { $problem = Set-Mode ([string]$ask.mode).ToLower() $ask.speeds } catch { $problem = $_.Exception.Message }
                 if ($problem) { Write-Log $problem } else { Write-Log "Fan mode set to $($ask.mode)" }
                 Save-State $lastId $problem
                 $saved = Get-Date
             }
         } elseif (((Get-Date) - $saved).TotalSeconds -ge 15) {
-            # Keep "at" fresh (the bridge treats an old one as a stopped helper) and the ready list current.
+            # Keep "at" fresh (the bridge treats an old one as a stopped helper) and the fans current.
             try { Save-State $lastId $null } catch { Write-Log $_.Exception.Message }
             $saved = Get-Date
         }

@@ -192,7 +192,7 @@ export const lumia = {
   paintLeds: (lightId: number, payload: { color: string; brightness: number; keys: Record<string, string> }) =>
     put(`/api/lights/${lightId}/leds`, payload),
   /** Switch the PC's fans to a FanControl mode: silent, standard, turbo, or full speed. */
-  setFans: (mode: FanMode) => put(`/api/fans`, { mode }),
+  setFans: (mode: FanMode, speeds?: Record<string, number>) => put(`/api/fans`, speeds ? { mode, speeds } : { mode }),
 };
 
 export type FanMode = "silent" | "standard" | "turbo" | "full speed";
@@ -204,6 +204,12 @@ export type FanPc = {
   mode: string | null;
   modes: FanMode[];
   ready: FanMode[];
+  /** The motherboard's fans, as FanControl found them. */
+  fans?: { id: string; name: string }[];
+  /** Each mode's speed in percent per fan id. */
+  presets?: Partial<Record<FanMode, Record<string, number>>>;
+  /** The lowest speed any fan is given, so none stops. */
+  floor?: number;
   running: boolean;
   fan_control?: boolean;
   error?: string | null;

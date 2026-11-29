@@ -10,7 +10,7 @@ import {
 import { ColorInput, Slider, Toggle } from "./controls";
 import { MotionControls, SaveScene, ShortcutsSection, usePatternMotion } from "./Shortcuts";
 import { useToast } from "./Toasts";
-import { FanModes } from "./FanModes";
+import { FanModes, FanSpeeds } from "./FanModes";
 import { schemePayload } from "../dashboard";
 
 const LED_SIZE = 0.9;
@@ -371,6 +371,7 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
           </div>
           <FanModes />
           </div>
+          <FanSpeeds />
           <LedEditor light={light} dashboard={dashboard} settings={settings} key={light.id} />
         </>
       ) : (

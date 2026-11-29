@@ -472,6 +472,7 @@ class FanModeTests(unittest.TestCase):
                 if request.exists():
                     ask = json.loads(request.read_text())
                     request.unlink()
+                    self.asked = ask
                     write(ask["mode"], ask["id"], self.refuse)
 
         self.thread = threading.Thread(target=helper, daemon=True)
@@ -487,6 +488,10 @@ class FanModeTests(unittest.TestCase):
         state = self.fans.state()
         self.assertEqual((state["mode"], state["running"], state["ready"]), ("standard", True, ["standard"]))
         self.assertEqual(self.fans.set(b'{"mode": "Full_Speed"}')["mode"], "full speed")
+        self.fans.set(b'{"mode": "silent", "speeds": {"/lpc/nct6701d/control/0": 140, "/lpc/nct6701d/control/1": 40.4}}')
+        self.assertEqual(self.asked["speeds"], {"/lpc/nct6701d/control/0": 100, "/lpc/nct6701d/control/1": 40})
+        with self.assertRaisesRegex(ValueError, "Not a fan speed"):
+            self.fans.set(b'{"mode": "silent", "speeds": {"a b; rm": 40}}')
 
     def test_bad_modes_and_refusals_are_said(self):
         from icue_bridge import ICueUnavailable

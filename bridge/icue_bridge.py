@@ -23,12 +23,14 @@ anything another program drives; iCUE also lists ASUS boards, which OpenRGB usua
     GET /hotkeys/presses?after=n&wait=s -> {"boot", "seq", "presses": [{"seq", "combo", "at", "opened"?}, ...]}
     GET /apps                       -> [{"app": "vscode", "label": "Visual Studio Code"}, ...]
     POST /apps/<app>/open           -> {"ok": true}
-    GET /fans                       -> {"mode", "modes", "ready", "running", "fan_control", "error"}
-    PUT /fans                       {"mode": "silent" | "standard" | "turbo" | "full speed"}
+    GET /fans                       -> {"mode", "modes", "ready", "fans": [{"id", "name"}], "presets", "floor",
+                                        "running", "fan_control", "error"}
+    PUT /fans                       {"mode": "silent" | "standard" | "turbo" | "full speed",
+                                     "speeds": {fan id: percent, ...}?}
 
-Fan modes are FanControl configurations ("Lumia Silent.json", ...), loaded by the fan helper
+Fan modes are presets of a speed per motherboard fan, applied through FanControl by the fan helper
 (lumia_fans.ps1, run as admin at sign-in by ``install.ps1 -Fans``) because FanControl runs as admin.
-``ready`` lists the modes that have a configuration. The bridge asks the helper through
+``speeds`` changes that mode's preset as it switches. The bridge asks the helper through
 fans_request.json beside this file and reads fans_state.json, so it never runs as admin itself.
 
 A hotkey in "open" opens that app here, at once, without waiting for Lumia. Apps come only from this
@@ -524,6 +526,7 @@ def parse_keys(body: bytes) -> tuple[tuple[int, int, int] | None, dict[str, tupl
 
 
 FAN_MODES = ("silent", "standard", "turbo", "full speed")
+FAN_ID = re.compile(r"[A-Za-z0-9/_.\-]{1,80}")  # FanControl's control ids, e.g. /lpc/nct6701d/control/0
 NO_FAN_HELPER = "Fan control is not set up on this PC: run bridge/install.ps1 -Fans from an admin PowerShell"
 
 
@@ -553,20 +556,32 @@ class FanModes:
         return state
 
     @staticmethod
-    def parse(body: bytes) -> str:
-        mode = str(json.loads(body or b"{}").get("mode") or "").strip().lower().replace("_", " ").replace("-", " ")
+    def parse(body: bytes) -> tuple[str, dict[str, int] | None]:
+        ask = json.loads(body or b"{}")
+        mode = str(ask.get("mode") or "").strip().lower().replace("_", " ").replace("-", " ")
         mode = "full speed" if mode in ("fullspeed", "full") else mode
         if mode not in FAN_MODES:
             raise ValueError(f"Fan mode must be one of: {', '.join(FAN_MODES)}")
-        return mode
+        speeds = ask.get("speeds")
+        if speeds is None:
+            return mode, None
+        if not isinstance(speeds, dict) or len(speeds) > 16:
+            raise ValueError("speeds maps fan ids to percents")
+        checked = {}
+        for fan, percent in speeds.items():
+            if not FAN_ID.fullmatch(str(fan)) or isinstance(percent, bool) or not isinstance(percent, (int, float)):
+                raise ValueError(f"Not a fan speed: {fan!r}: {percent!r}")
+            checked[str(fan)] = max(0, min(100, round(percent)))
+        return mode, checked
 
     def set(self, body: bytes) -> dict:
-        mode = self.parse(body)
+        mode, speeds = self.parse(body)
         if not self.state()["running"]:
             raise ICueUnavailable("The fan helper is not running: sign out and in, or run install.ps1 -Fans as admin")
         ask = uuid.uuid4().hex
         temporary = self.request.with_suffix(".tmp")
-        temporary.write_text(json.dumps({"id": ask, "mode": mode}), encoding="utf-8")
+        request = {"id": ask, "mode": mode, **({"speeds": speeds} if speeds else {})}
+        temporary.write_text(json.dumps(request), encoding="utf-8")
         temporary.replace(self.request)
         deadline = time.monotonic() + self.wait
         while time.monotonic() < deadline:
