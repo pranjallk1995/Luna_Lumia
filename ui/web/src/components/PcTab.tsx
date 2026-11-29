@@ -1,4 +1,4 @@
-import { Eraser, Keyboard, Monitor, MousePointer2, Paintbrush, Play, Rainbow, Sun } from "lucide-react";
+import { Eraser, Keyboard, Monitor, MousePointer2, PaintBucket, Paintbrush, Play, Rainbow, RotateCcw, Sun } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Settings } from "../api";
@@ -11,6 +11,11 @@ import { ColorInput, SectionHead, Slider, Toggle } from "./controls";
 import { MotionControls, SaveScene, ShortcutsSection, usePatternMotion } from "./Shortcuts";
 
 const LED_SIZE = 0.9;
+/** Bright colors that RGB keys show well, then white. */
+const PALETTE: [string, string][] = [
+  ["#FF0000", "Red"], ["#FF5A00", "Orange"], ["#FFB000", "Amber"], ["#FFE600", "Yellow"], ["#7CFF00", "Lime"], ["#00FF5A", "Green"],
+  ["#00FFD5", "Aqua"], ["#00B4FF", "Sky"], ["#0040FF", "Blue"], ["#8A2BFF", "Violet"], ["#FF00D4", "Magenta"], ["#FFFFFF", "White"],
+];
 const GROUP_LABELS: Record<string, string> = {
   wasd: "WASD", arrows: "Arrows", letters: "Letters", numbers: "Numbers", function: "F-keys",
   numpad: "Numpad", modifiers: "Modifiers", navigation: "Navigation", media: "Media",
@@ -135,7 +140,7 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
   const brushOn = (keys: string[]) => change(paint(pattern, keys, erasing ? pattern.background : brush));
   const pickBrush = (color: string) => { setBrush(color.toUpperCase()); setErasing(false); };
   const yours = new Map(mine.map((group) => [group.name.toLowerCase(), group]));
-  const brushName = settings.preset_colors[brush] ?? settings.preset_colors[brush.toLowerCase()] ?? brush;
+  const brushName = PALETTE.find(([hex]) => hex === brush)?.[1] ?? settings.preset_colors[brush] ?? settings.preset_colors[brush.toLowerCase()] ?? brush;
 
   if (layout.error) return <p className="lv-alert lv-alert-error">{messageOf(layout.error, `${light.name}'s keys could not be read.`)}</p>;
   if (!layout.data) return <p className="lv-caption">Reading {light.name}'s {light.protocol === "icue" ? "keys" : "LEDs"}…</p>;
@@ -202,43 +207,47 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
 
       <aside className="ll-panel ll-pc-panel" aria-label="Brush">
         <div className="ll-pc-brush-head">
-          <span className="ll-pc-brush-swatch" style={{ background: erasing ? pattern.background : brush }} aria-hidden="true" />
-          <div><span className="ll-meta">{erasing ? "Eraser" : "Brush"}</span><strong>{erasing ? "Background" : brushName}</strong></div>
+          {/* The swatch is the color picker: click it for any color. */}
+          <span className="ll-pc-brush-pick" title="Pick any color">
+            <ColorInput label="Brush color" value={erasing ? pattern.background : brush} onCommit={pickBrush} />
+          </span>
+          <div>
+            <span className="ll-meta">{erasing ? "Eraser" : "Brush"}</span>
+            <strong>{erasing ? "Unpainted color" : brushName}</strong>
+            {!erasing && brushName !== brush && <span className="ll-meta">{brush}</span>}
+          </div>
           <div className="ll-segments" role="group" aria-label="Tool">
             <button className={!erasing ? "ll-segment ll-segment-active" : "ll-segment"} type="button" aria-pressed={!erasing} aria-label="Brush" title="Brush" onClick={() => setErasing(false)}>
               <Paintbrush size={15} />
             </button>
-            <button className={erasing ? "ll-segment ll-segment-active" : "ll-segment"} type="button" aria-pressed={erasing} aria-label="Eraser" title="Eraser" onClick={() => setErasing(true)}>
+            <button className={erasing ? "ll-segment ll-segment-active" : "ll-segment"} type="button" aria-pressed={erasing} aria-label="Eraser" title="Eraser: paints keys back to the unpainted color" onClick={() => setErasing(true)}>
               <Eraser size={15} />
             </button>
           </div>
         </div>
         <div className="ll-pc-swatches" role="group" aria-label="Brush colors">
-          {Object.entries(settings.preset_colors).slice(0, 12).map(([hex, label]) => (
-            <button type="button" key={hex} aria-label={label} title={label} style={{ background: hex }}
-              className={!erasing && hex.toUpperCase() === brush ? "ll-pc-swatch ll-pc-swatch-on" : "ll-pc-swatch"} onClick={() => pickBrush(hex)} />
+          {PALETTE.map(([hex, label]) => (
+            <button type="button" key={hex} aria-label={label} title={label} style={{ background: hex, color: hex }}
+              className={!erasing && hex === brush ? "ll-pc-swatch ll-pc-swatch-on" : "ll-pc-swatch"} onClick={() => pickBrush(hex)} />
           ))}
         </div>
-        <label className="ll-pc-field ll-pc-wide">
-          <span>Any color</span>
-          <ColorInput label="Brush color" value={brush} onCommit={pickBrush} />
-        </label>
 
         <div className="ll-pc-section">
+          <span className="ll-pc-section-title">Whole {keyboard ? "keyboard" : "device"}</span>
           <label className="ll-pc-field ll-pc-wide">
             <span>Unpainted {what}</span>
-            <ColorInput label="Background color" value={pattern.background} onCommit={(color) => change({ ...pattern, background: color })} />
+            <ColorInput label="Unpainted color" value={pattern.background} onCommit={(color) => change({ ...pattern, background: color })} />
           </label>
           <Slider label="Brightness" icon={Sun} min={1} max={100} unit="%" value={pattern.brightness} onCommit={(brightness) => change({ ...pattern, brightness })} />
           <div className="ll-pc-actions">
-            <button className="lv-button" type="button" onClick={() => change({ ...pattern, keys: Object.fromEntries(leds.map((led) => [led.key, brush])) })}>
-              Fill all
+            <button className="lv-button" type="button" title="Paint every key with the brush color" onClick={() => change({ ...pattern, keys: Object.fromEntries(leds.map((led) => [led.key, brush])) })}>
+              <PaintBucket size={15} /> Fill
             </button>
-            <button className="lv-button" type="button" onClick={() => change(rainbow(pattern, leds))}>
+            <button className="lv-button" type="button" title="Every hue across the keys" onClick={() => change(rainbow(pattern, leds))}>
               <Rainbow size={15} /> Rainbow
             </button>
-            <button className="lv-button" type="button" onClick={() => change({ ...pattern, keys: {} })}>
-              Clear
+            <button className="lv-button" type="button" title="Back to the unpainted color" onClick={() => change({ ...pattern, keys: {} })}>
+              <RotateCcw size={15} /> Clear
             </button>
           </div>
         </div>

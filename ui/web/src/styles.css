@@ -2170,3 +2170,17 @@ li.ll-schedule-paused { opacity: 0.65; }
   .ll-pc-actions, .ll-effect-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ll-combo-keys { flex-basis: auto; }
 }
+
+/* PC tab brush panel */
+.ll-pc-brush-pick { flex: none; display: inline-flex; }
+.ll-pc-brush-pick .ll-color { width: 2.75rem; height: 2.75rem; padding: 0; border: 0; border-radius: 0.65rem; background: transparent; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3); }
+.ll-pc-brush-pick .ll-color::-webkit-color-swatch-wrapper { padding: 0; }
+.ll-pc-brush-pick .ll-color::-webkit-color-swatch { border: 0; border-radius: 0.65rem; }
+.ll-pc-brush-pick .ll-color::-moz-color-swatch { border: 0; border-radius: 0.65rem; }
+.ll-pc-brush-head strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ll-pc-panel .ll-pc-swatches { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.45rem; }
+.ll-pc-panel .ll-pc-swatch { min-height: 0; width: 100%; border-width: 2px; transition: transform 120ms ease, box-shadow 120ms ease; }
+.ll-pc-panel .ll-pc-swatch:hover { transform: scale(1.08); }
+.ll-pc-panel .ll-pc-swatch-on { border-color: #f5f5f5; box-shadow: 0 0 0 2px #111 inset, 0 0 12px currentColor; }
+.ll-pc-section-title { color: var(--lv-muted); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.ll-pc-panel .ll-pc-actions .lv-button { gap: 0.35rem; padding: 0 0.4rem; font-size: 0.8rem; }
