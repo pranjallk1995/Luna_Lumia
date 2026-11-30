@@ -45,6 +45,9 @@ if (-not (Test-Path $InstallDir)) { throw "The bridge is not installed in ${Inst
 Stop-Helper
 New-Item -ItemType Directory -Force -Path $HelperDir | Out-Null
 Copy-Item (Join-Path $PSScriptRoot "lumia_fans.ps1") $Helper -Force
+# The Super I/O unlock for NCT6701D boards, and the signed PawnIO module it loads.
+Copy-Item (Join-Path $PSScriptRoot "pawnio_lpc.ps1") $HelperDir -Force
+Copy-Item (Join-Path $PSScriptRoot "pawnio") $HelperDir -Recurse -Force
 
 $user = "$env:USERDOMAIN\$env:USERNAME"
 $powerShell = Join-Path $PSHOME "powershell.exe"

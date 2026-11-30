@@ -114,6 +114,41 @@ function Set-Mode($mode, $speeds) {
     return $null
 }
 
+# On an NCT6701D board the fan chip's I/O space is locked again every few seconds, which blocks FanControl
+# (see pawnio_lpc.ps1); the loop below clears it each turn.
+. (Join-Path $PSScriptRoot "pawnio_lpc.ps1")
+$Lpc = [IntPtr]::Zero
+$Nct6701dSlot = -1
+$Relocks = 0
+$RelocksSince = Get-Date
+function Start-Unlocking {
+    try {
+        $script:Lpc = Open-LpcIo (Join-Path $PSScriptRoot "pawnio\LpcIO.bin")
+        $script:Nct6701dSlot = Find-Nct6701d $script:Lpc
+        if ($script:Nct6701dSlot -ge 0) {
+            Write-Log "NCT6701D found: keeping its I/O space unlocked so FanControl's speeds reach the fans"
+        } else {
+            Close-LpcIo $script:Lpc
+            $script:Lpc = [IntPtr]::Zero
+        }
+    } catch {
+        Write-Log "Could not check the fan chip's lock: $($_.Exception.Message)"
+    }
+}
+function Step-Unlocking {
+    if ($script:Nct6701dSlot -lt 0) { return }
+    try {
+        if (Clear-IoSpaceLock $script:Lpc $script:Nct6701dSlot) { $script:Relocks++ }
+    } catch {
+        Write-Log "Clearing the fan chip's lock failed: $($_.Exception.Message)"
+    }
+    if (((Get-Date) - $script:RelocksSince).TotalMinutes -ge 30) {
+        if ($script:Relocks) { Write-Log "The fan chip locked itself $($script:Relocks) times in 30 minutes; each was cleared" }
+        $script:Relocks = 0
+        $script:RelocksSince = Get-Date
+    }
+}
+
 $single = New-Object Threading.Mutex($false, "Global\LunaLumiaFans")
 if (-not $single.WaitOne(0)) { exit 0 }  # one helper at a time
 try {
@@ -121,7 +156,9 @@ try {
     Save-State $lastId $null
     $saved = Get-Date
     Write-Log "Started; fan mode is $(Get-Mode)"
+    Start-Unlocking
     while ($true) {
+        Step-Unlocking
         if (Test-Path $Request) {
             $ask = $null
             try { $ask = Read-Json $Request } catch { }
@@ -145,5 +182,6 @@ try {
     Write-Log "Stopped: $($_.Exception.Message)"
     throw
 } finally {
+    if ($Lpc -ne [IntPtr]::Zero) { Close-LpcIo $Lpc }
     $single.ReleaseMutex()
 }
