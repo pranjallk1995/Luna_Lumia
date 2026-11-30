@@ -2341,3 +2341,20 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-fan-note { margin: 0.6rem 0 0; }
 @media (prefers-reduced-motion: reduce) { .ll-fan-spin { animation: none; } }
 @media (max-width: 700px) { .ll-fan-all { grid-template-columns: 1fr; } }
+
+/* PC tab: the software Lumia uses on each PC, detected or not */
+.ll-software-panel { display: grid; gap: 0.5rem; margin-bottom: 1rem; padding: 0.7rem 0.9rem; border: 1px solid var(--lv-border); border-radius: 12px; background: #171717; }
+.ll-software-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.ll-software-row { display: grid; grid-template-columns: 8.5rem repeat(3, minmax(0, 1fr)); gap: 0.5rem; align-items: center; }
+.ll-software-host { white-space: nowrap; }
+.ll-software { display: flex; align-items: center; gap: 0.55rem; min-width: 0; min-height: 2.9rem; padding: 0.35rem 0.7rem; border: 1px solid var(--lv-border); border-radius: 10px; background: #151515; }
+.ll-software .ll-now-text strong { font-size: 0.86rem; font-weight: 600; }
+.ll-software .ll-link-button { flex: none; margin-left: auto; }
+.ll-software-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #6b6b6b; }
+.ll-software-ok .ll-software-dot { background: #4ade80; }
+.ll-software-missing { border-color: rgba(251, 113, 133, 0.4); }
+.ll-software-missing .ll-software-dot { background: var(--ll-bad); }
+.ll-software-checking .ll-software-dot { animation: lv-pulse 1s ease-in-out infinite; }
+@media (max-width: 700px) {
+  .ll-software-row { grid-template-columns: minmax(0, 1fr); }
+}
