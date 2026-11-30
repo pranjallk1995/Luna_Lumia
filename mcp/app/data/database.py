@@ -183,6 +183,11 @@ CREATE TABLE IF NOT EXISTS hotkeys (
 -- A hotkey may open an app on its PC, by the name the bridge lists it under.
 ALTER TABLE hotkeys DROP CONSTRAINT IF EXISTS hotkeys_action_check;
 ALTER TABLE hotkeys ADD COLUMN IF NOT EXISTS app TEXT;
+-- The saved scheme playing on each light, so it plays on after Lumia restarts.
+CREATE TABLE IF NOT EXISTS playing (
+ light_id BIGINT PRIMARY KEY REFERENCES lights(id) ON DELETE CASCADE,
+ scene_id BIGINT NOT NULL REFERENCES scenes(id) ON DELETE CASCADE
+);
 """
 
 

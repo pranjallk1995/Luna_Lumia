@@ -1,5 +1,6 @@
 """Background threads that run due schedules and follow the weather and the music."""
 
+import logging
 import threading
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -35,6 +36,37 @@ class PeriodicWorker:
 
     def tick(self) -> None:
         raise NotImplementedError
+
+
+LOG = logging.getLogger(__name__)
+
+
+class PlaybackKeeper(PeriodicWorker):
+    """Keep saved schemes playing across restarts: on start, play again what played before; then every few
+    seconds note what plays (looping saved schemes only) in the database."""
+
+    name = "lumia-playback-keeper"
+
+    def __init__(self, scenes, engine, playing, interval: float = 5.0) -> None:
+        super().__init__(interval)
+        self.scenes, self.engine, self.playing = scenes, engine, playing
+        self.saved: dict[int, int] | None = None
+
+    def run(self) -> None:
+        with tenancy.acting_as(tenancy.OWNER):
+            try:
+                before = self.playing.all()
+                if before:
+                    LOG.info("Resuming schemes after a restart: %s", ", ".join(self.scenes.resume(before)) or "none")
+            except Exception:
+                LOG.exception("Could not resume the schemes that were playing")
+        super().run()
+
+    def tick(self) -> None:
+        now = self.engine.resumable()
+        if now != self.saved:
+            self.playing.replace(now)
+            self.saved = now
 
 
 class ScheduleWorker(PeriodicWorker):

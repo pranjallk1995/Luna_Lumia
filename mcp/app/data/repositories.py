@@ -329,6 +329,24 @@ class KeyGroupRepository(Repository):
         return self.affects_row("DELETE FROM key_groups WHERE id=%s RETURNING id", (group_id,))
 
 
+class PlayingRepository(Repository):
+    """Which saved scheme plays on which light, kept so playback resumes after a restart."""
+
+    def all(self) -> dict[int, int]:
+        return {row["light_id"]: row["scene_id"] for row in self.fetch_all("SELECT light_id, scene_id FROM playing")}
+
+    def replace(self, playing: dict[int, int]) -> None:
+        with self.database.cursor() as cursor:
+            cursor.execute("DELETE FROM playing")
+            for light_id, scene_id in playing.items():
+                # A light or scheme deleted meanwhile is skipped rather than failing the rest.
+                cursor.execute(
+                    """INSERT INTO playing(light_id, scene_id)
+                    SELECT %s, %s WHERE EXISTS (SELECT 1 FROM lights WHERE id=%s) AND EXISTS (SELECT 1 FROM scenes WHERE id=%s)""",
+                    (light_id, scene_id, light_id, scene_id),
+                )
+
+
 class HotkeyRepository(Repository):
     """Key combinations on the PC that play schemes."""
 

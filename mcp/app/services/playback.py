@@ -281,6 +281,11 @@ class Step:
                 continue
             low = Motion.GLOW_LOW if effect.type == "glow" else 0.0
             state["brightness"] = max(1, round(self.brightness * (low + (1 - low) * level)))
+        moving = dict.fromkeys(name for effect in self.effects for name in effect.keys or ())
+        if moving:
+            # Keys in the order the effects move through them, so a light without these keys can lay the
+            # colors along its own LEDs and its chase runs the same way (see LightRouter).
+            state["keys"] = {**{name: keys[name] for name in moving}, **{name: color for name, color in keys.items() if name not in moving}}
         return state
 
     def until_change(self, t: float) -> float:
@@ -419,6 +424,14 @@ class SceneEngine:
         """Light id -> id of the scheme currently playing on it."""
         with self._lock:
             return {light_id: playback.scene_id for light_id, playback in self.playbacks.items()}
+
+    def resumable(self) -> dict[int, int]:
+        """Light id -> saved scheme playing on it in a loop: what to play again after a restart.
+
+        Previews (scheme 0), music beats, and sequences that end on their own are left out."""
+        with self._lock:
+            return {light_id: playback.scene_id for light_id, playback in self.playbacks.items()
+                    if playback.scene_id and playback.loops and playback.clock is None}
 
     def live(self) -> dict[int, dict[str, Any]]:
         """Light id -> the brightness and color or temperature a playing scheme last sent it."""

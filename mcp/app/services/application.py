@@ -902,6 +902,27 @@ class SceneService:
             self.control.lights.update_state(light["id"], on=True)
         return {**summary, "playing": True}
 
+    def resume(self, playing: dict[int, int]) -> list[str]:
+        """Play saved schemes again on the lights they played on (light id -> scheme id), each scheme on all
+        its lights together so they stay in step. Returns the names of those resumed."""
+        by_scene: dict[int, list[int]] = {}
+        for light_id, scene_id in playing.items():
+            by_scene.setdefault(scene_id, []).append(light_id)
+        lights = {light["id"]: light for light in self.control.lights.list()}
+        resumed = []
+        for scene_id, light_ids in by_scene.items():
+            targets = [lights[light_id] for light_id in light_ids if light_id in lights]
+            try:
+                scene = self.get(scene_id)
+            except NotFoundError:
+                continue
+            if not targets or scene["kind"] == "solid":
+                continue
+            steps = Step.from_scene(scene, self.transitions.by_id(), self._key_groups())
+            self.engine.play(scene["id"], steps, scene["loops"], targets)
+            resumed.append(scene["name"])
+        return resumed
+
     PREVIEW_ID = 0
 
     def preview(self, light_id: int, entry: SceneCreate) -> dict[str, Any]:

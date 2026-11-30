@@ -69,6 +69,10 @@ class MotionTests(unittest.TestCase):
         self.assertEqual(frame["keys"], {"A": "#0000FF", "Escape": "#000000"})
         self.assertEqual(frame["color"], "#FF0000")
 
+    def test_frame_keys_follow_the_effect_order(self):
+        frame = step(keys={"0": "#00FF00", "A": "#0000FF", "Escape": "#0000FF"}, effects=[motion("blink", ["Escape", "A"])]).render(0.1)
+        self.assertEqual(list(frame["keys"]), ["Escape", "A", "0"])
+
     def test_glow_dims_a_key_to_a_third_not_black(self):
         frame = step(keys={}, effects=[motion("glow", ["W"])]).render(0.5)
         self.assertEqual(frame["keys"]["W"], "#540000")
@@ -314,3 +318,42 @@ class FanModeTests(unittest.TestCase):
         self.icue.fans = missing
         pc = self.service.fans()[0]
         self.assertEqual((pc["running"], pc["error"]), (False, "This iCUE bridge has no fan modes yet"))
+
+
+class PlaybackKeeperTests(unittest.TestCase):
+    def test_what_played_before_a_restart_plays_again_and_changes_are_noted(self):
+        from app.services.workers import PlaybackKeeper
+
+        class Saved:
+            def __init__(self):
+                self.rows, self.writes = {350: 7, 351: 7, 329: 9}, []
+
+            def all(self):
+                return dict(self.rows)
+
+            def replace(self, playing):
+                self.writes.append(dict(playing))
+
+        class Scenes:
+            resumed = None
+
+            def resume(self, playing):
+                Scenes.resumed = playing
+                return ["Red Pulse", "Party"]
+
+        class Engine:
+            now = {350: 7}
+
+            def resumable(self):
+                return dict(Engine.now)
+
+        saved = Saved()
+        keeper = PlaybackKeeper(Scenes(), Engine(), saved, interval=0.01)
+        keeper.stop()  # run resumes, then the loop ends at once
+        keeper.run()
+        self.assertEqual(Scenes.resumed, {350: 7, 351: 7, 329: 9})
+        keeper.tick()
+        keeper.tick()  # nothing changed: nothing written
+        Engine.now = {}
+        keeper.tick()
+        self.assertEqual(saved.writes, [{350: 7}, {}])

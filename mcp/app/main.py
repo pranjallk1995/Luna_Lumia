@@ -23,6 +23,7 @@ from app.data.repositories import (
     LocationRepository,
     MusicAutomationRepository,
     MusicSchemeRepository,
+    PlayingRepository,
     RoomImageRepository,
     SceneRepository,
     ScheduleRepository,
@@ -45,7 +46,7 @@ from app.services.application import (
 )
 from app.services.music import MusicService
 from app.services.shortcuts import HotkeyWorker, ShortcutService
-from app.services.workers import MusicWorker, ScheduleWorker, WeatherWorker
+from app.services.workers import MusicWorker, PlaybackKeeper, ScheduleWorker, WeatherWorker
 
 
 class LunaLumiaApplication:
@@ -101,6 +102,7 @@ class LunaLumiaApplication:
             ),
             MusicWorker(self.service.music, config.music_interval_seconds),
             HotkeyWorker(self.shortcuts),
+            PlaybackKeeper(self.service.scenes, self.engine, PlayingRepository(self.database)),
         ]
         for worker in self.workers:
             worker.start()

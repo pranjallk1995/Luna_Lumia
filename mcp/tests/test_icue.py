@@ -414,31 +414,37 @@ class RoutingTests(unittest.TestCase):
             asyncio.run(router.apply(address, color="#FFFFFF"))
         self.assertEqual(calls, ["wiz", "openrgb", "icue"])
 
-    def test_lights_without_the_keys_show_the_main_key_color(self):
+    def test_lights_without_the_keys_play_them_along_their_own_leds(self):
         calls = []
 
         def recorder(kind):
             class Adapter:
                 async def apply(self, address, **state):
-                    calls.append((kind, state.get("color"), sorted(state.get("keys") or {})))
+                    calls.append((kind, state.get("color"), state.get("keys")))
 
                 async def keys(self, address):
-                    return [{"key": "W"}, {"key": "A"}] if address.endswith("K70") else [{"key": "Logo"}]
+                    return [{"key": "W"}, {"key": "A"}] if address.endswith("K70") else [{"key": "Logo"}, {"key": "Wheel"}]
+
+                async def leds(self, address):
+                    if address.endswith("Down"):
+                        raise ConnectionError("OpenRGB is not running")
+                    return [{"key": f"LED {n}"} for n in range(1, 5)]
 
             return Adapter()
 
         router = LightRouter(recorder("wiz"), recorder("openrgb"), recorder("icue"))
-        keys = {"W": "#ff0000", "A": "#FF0000", "S": "#00FF00", "D": "#000000"}
+        keys = {"D": "#000000", "W": "#ff0000", "A": "#00FF00", "S": "#0000FF"}
         for address in ("192.168.1.8", "openrgb://192.168.1.15:6742/Board", "icue://192.168.1.15:6743/K70",
-                        "icue://192.168.1.15:6743/HARPOON"):
+                        "icue://192.168.1.15:6743/HARPOON", "openrgb://192.168.1.15:6742/Down"):
             asyncio.run(router.apply(address, color="#000000", brightness=50, keys=keys))
         asyncio.run(router.apply("openrgb://192.168.1.15:6742/Board", color="#000000", keys={"LED 2": "#0000FF"}))
         self.assertEqual(calls, [
-            ("wiz", "#FF0000", []),
-            ("openrgb", "#FF0000", []),
-            ("icue", "#000000", ["A", "D", "S", "W"]),
-            ("icue", "#FF0000", []),
-            ("openrgb", "#000000", ["LED 2"]),
+            ("wiz", "#FF0000", None),  # a bulb follows the first key that is not black
+            ("openrgb", "#000000", {"LED 1": "#000000", "LED 2": "#ff0000", "LED 3": "#00FF00", "LED 4": "#0000FF"}),
+            ("icue", "#000000", keys),  # the keyboard has these keys
+            ("icue", "#000000", {"Logo": "#000000", "Wheel": "#00FF00"}),  # the mouse: spread along its LEDs
+            ("openrgb", "#FF0000", None),  # a part that cannot list its LEDs follows the first key
+            ("openrgb", "#000000", {"LED 2": "#0000FF"}),
         ])
         with self.assertRaisesRegex(ValueError, "PC lights"):
             asyncio.run(router.keys("192.168.1.8"))
