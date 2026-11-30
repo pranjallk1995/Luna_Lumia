@@ -8,7 +8,7 @@ const FAN_MODES: { mode: FanMode; label: string; Icon: typeof Fan }[] = [
   { mode: "silent", label: "Silent", Icon: Feather },
   { mode: "standard", label: "Standard", Icon: Wind },
   { mode: "turbo", label: "Turbo", Icon: Gauge },
-  { mode: "full speed", label: "Full speed", Icon: Zap },
+  { mode: "full speed", label: "Full", Icon: Zap },
 ];
 
 /** The PC's fan mode, switched through FanControl; hidden until a PC's bridge has fan control. */
