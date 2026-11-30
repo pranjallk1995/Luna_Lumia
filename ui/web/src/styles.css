@@ -2291,6 +2291,9 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-fans-compact .ll-pc-fan { padding: 0.3rem 0.5rem; border-color: var(--lv-border); }
 .ll-pc-fans-compact .ll-pc-fan-on { border-color: var(--lv-accent); }
 @media (max-width: 1100px) { .ll-pc-fans-compact .ll-pc-fan-name { display: none; } }
+/* On Home the four modes share the cell's whole width, each chip an equal part */
+.ll-now-fans .ll-pc-fans-compact { flex: 1 1 auto; align-self: stretch; flex-wrap: nowrap; min-width: 0; }
+.ll-now-fans .ll-pc-fan { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 2.2rem; }
 /* PC tab: fan speeds as an "all fans" bar and a tile per fan whose icon turns with its speed */
 .ll-fan-speeds { margin: 0.5rem 0 0; }
 .ll-fan-speeds > summary { display: flex; align-items: center; gap: 0.6rem; }

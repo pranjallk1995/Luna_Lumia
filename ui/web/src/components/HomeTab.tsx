@@ -157,7 +157,7 @@ function HomeFans() {
   const pcs = useFans().data?.pcs ?? [];
   if (!pcs.some((pc) => !pc.error || !/no fan modes/i.test(pc.error))) return null;
   return (
-    <div className="ll-now-cell ll-now-autos">
+    <div className="ll-now-cell ll-now-autos ll-now-fans">
       <span className="ll-now-label">PC fans</span>
       <FanModes compact />
     </div>
