@@ -890,9 +890,31 @@ a {
   cursor: not-allowed;
 }
 
-.ll-choice-active {
-  border-color: var(--lv-strong);
-  background: var(--lv-control-hover);
+/* A selected choice is a solid light pill with dark text and a check, unmistakable among the outlined ones. */
+.ll-choice-active,
+.ll-split-main .ll-filters .ll-choice-active,
+.ll-pc-fan-on,
+.ll-fan-step-on {
+  border-color: #ececec;
+  background: #ececec;
+  color: #111111;
+  font-weight: 600;
+}
+
+.ll-choice-active .ll-count {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.ll-choice-active::before {
+  content: "✓";
+  margin-right: 0.3rem;
+  font-weight: 700;
+}
+
+.ll-choice-active:hover,
+.ll-split-main .ll-filters .ll-choice-active:hover {
+  background: #ffffff;
+  color: #111111;
 }
 
 .ll-name-row {
@@ -2240,9 +2262,9 @@ li.ll-schedule-paused { opacity: 0.65; }
   border: 1px solid transparent; border-radius: 0.6rem; background: transparent; color: var(--lv-muted); font-size: 0.8rem; cursor: pointer;
 }
 .ll-split-main .ll-filters .ll-choice:hover { background: var(--lv-control); color: var(--lv-text); }
-.ll-split-main .ll-filters .ll-choice-active { border-color: var(--lv-strong); background: var(--lv-control-hover); color: var(--lv-text); }
+.ll-split-main .ll-filters .ll-choice-active { border-color: #ececec; background: #ececec; color: #111111; }
 .ll-split-main .ll-filters .ll-count { min-width: 1.4rem; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.08); font-size: 0.68rem; text-align: center; }
-.ll-split-main .ll-filters .ll-choice-active .ll-count { background: rgba(255, 255, 255, 0.16); color: var(--lv-text); }
+.ll-split-main .ll-filters .ll-choice-active .ll-count { background: rgba(0, 0, 0, 0.14); color: #111111; }
 .ll-split-main .ll-search { position: relative; flex: 1 1 13rem; margin-left: auto; }
 .ll-split-main .ll-search > svg { position: absolute; left: 0.75rem; pointer-events: none; }
 .ll-split-main .ll-search .lv-input { width: 100%; min-height: 2.5rem; padding-left: 2.2rem; border-radius: 0.6rem; }

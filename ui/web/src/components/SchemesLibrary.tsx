@@ -46,21 +46,24 @@ function places(dashboard: Dashboard, lightIds: number[]) {
   return [...new Set(names)].join(", ");
 }
 
-function SchemeCard({ scheme, dashboard, onPlay, onEdit }: { scheme: Scheme; dashboard: Dashboard; onPlay: () => void; onEdit: () => void }) {
+function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit }: { scheme: Scheme; dashboard: Dashboard; chosen: number[]; onPlay: () => void; onEdit: () => void }) {
   const act = useAct();
   const toast = useToast();
   const playingOn = Object.entries(dashboard.playing)
     .filter(([, id]) => id === scheme.id)
     .map(([lightId]) => Number(lightId));
   const playing = playingOn.length > 0;
+  // The strip acts on what is selected: it stops the scheme only where it already plays on all of it, and
+  // otherwise plays it there too, so a playing scheme can be added to another room, group, or light.
+  const here = chosen.length > 0 && chosen.every((id) => playingOn.includes(id));
   const moving = scheme.effects?.length ? ` · ${scheme.effects.join(", ")}` : "";
   // The strip moves the way the scheme's first effect does: flashes, fades, or cycles hues.
   const fx = (["strobe", "blink", "breathe", "glow", "rainbow"] as const).find((type) => scheme.effects?.includes(type as never));
   const kind = scheme.effects?.length ? "Effect · " : { solid: "Solid · ", sequence: "Sequence · ", keys: "Per key · " }[scheme.kind];
 
-  const stop = () =>
+  const stop = (lightIds: number[]) =>
     act(async () => {
-      for (const id of playingOn) await lumia.stopSchemes({ type: "light", id });
+      for (const id of lightIds) await lumia.stopSchemes({ type: "light", id });
     }, `Could not stop ${scheme.name}.`);
   const remove = async () => {
     const removed = await act(() => lumia.delete("scenes", scheme.id), `Could not delete ${scheme.name}.`);
@@ -72,13 +75,13 @@ function SchemeCard({ scheme, dashboard, onPlay, onEdit }: { scheme: Scheme; das
       <button
         className={`ll-card-play${fx ? ` ll-fx ll-fx-${fx}` : ""}`}
         type="button"
-        aria-label={playing ? `Stop ${scheme.name}` : `Play ${scheme.name}`}
-        title={playing ? "Stop" : "Play"}
-        onClick={playing ? stop : onPlay}
+        aria-label={here ? `Stop ${scheme.name} on the selection` : `Play ${scheme.name} on the selection`}
+        title={here ? "Stop on the selection" : playing ? "Play on the selection too" : "Play on the selection"}
+        onClick={here ? () => stop(chosen) : onPlay}
       >
         <Strip scheme={scheme} dashboard={dashboard} className="ll-card-strip" />
         <span className="ll-card-play-icon" aria-hidden="true">
-          {playing ? <Square size={15} /> : <Play size={16} />}
+          {here ? <Square size={15} /> : <Play size={16} />}
         </span>
         {playing && <span className="ll-card-live">Playing · {places(dashboard, playingOn)}</span>}
       </button>
@@ -94,14 +97,23 @@ function SchemeCard({ scheme, dashboard, onPlay, onEdit }: { scheme: Scheme; das
             {moving}
           </span>
         </div>
-        {!scheme.is_preset && (
+        {(playing || !scheme.is_preset) && (
           <span className="ll-scheme-card-actions">
+            {playing && (
+              <button className="lv-icon-button" type="button" aria-label={`Stop ${scheme.name} everywhere`} title={`Stop everywhere (${places(dashboard, playingOn)})`} onClick={() => stop(playingOn)}>
+                <Square size={13} />
+              </button>
+            )}
+            {!scheme.is_preset && (
+              <>
             <button className="lv-icon-button" type="button" aria-label={`Edit ${scheme.name}`} title="Edit" onClick={onEdit}>
               <Pencil size={14} />
             </button>
             <button className="lv-icon-button" type="button" aria-label={`Delete ${scheme.name}`} title="Delete" onClick={remove}>
               <Trash2 size={14} />
             </button>
+              </>
+            )}
           </span>
         )}
       </div>
@@ -176,7 +188,8 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
   const current = selection.filter((key) => known.has(key));
   const toggle = (key: string) => onSelection(current.includes(key) ? current.filter((other) => other !== key) : [...current, key]);
   const targets = current.length ? current.map(parseTargetKey) : [{ type: "on", id: null }];
-  const count = current.length ? selectedLights(dashboard, current).length : dashboard.lights.filter((light) => light.is_on && light.reachable !== false).length;
+  const chosen = (current.length ? selectedLights(dashboard, current) : dashboard.lights.filter((light) => light.is_on && light.reachable !== false)).map((light) => light.id);
+  const count = chosen.length;
 
   const test = FILTERS.find((item) => item.id === filter)?.test ?? (() => true);
   const query = search.trim().toLowerCase();
@@ -272,7 +285,7 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
           {shown.length ? (
             <div className="ll-scheme-cards">
               {shown.map((scheme) => (
-                <SchemeCard scheme={scheme} dashboard={dashboard} onPlay={() => play(scheme)} onEdit={() => setEditing(scheme)} key={scheme.id} />
+                <SchemeCard scheme={scheme} dashboard={dashboard} chosen={chosen} onPlay={() => play(scheme)} onEdit={() => setEditing(scheme)} key={scheme.id} />
               ))}
             </div>
           ) : (
