@@ -131,6 +131,15 @@ export function paint(pattern: Pattern, keys: string[], color: string): Pattern 
   return { ...pattern, keys: next };
 }
 
+/** Whether every one of these keys is painted (none shows the background): a Paint chip shows as selected. */
+export const covers = (pattern: Pattern, keys: string[]) => keys.length > 0 && keys.every((key) => key in pattern.keys);
+
+/** A Paint chip's click: paint its keys with the brush, or clear them when they all show the brush already. */
+export function toggleKeys(pattern: Pattern, keys: string[], color: string): Pattern {
+  const already = covers(pattern, keys) && keys.every((key) => pattern.keys[key] === color.toUpperCase());
+  return paint(pattern, keys, already ? pattern.background : color);
+}
+
 /** What the backend takes to show a pattern now. */
 export const paintPayload = (pattern: Pattern) => ({ color: pattern.background, brightness: pattern.brightness, keys: pattern.keys });
 

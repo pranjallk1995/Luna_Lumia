@@ -893,6 +893,8 @@ a {
 /* A selected choice is a solid light pill with dark text and a check, unmistakable among the outlined ones. */
 .ll-choice-active,
 .ll-split-main .ll-filters .ll-choice-active,
+.ll-pc-chip-on,
+.ll-pc-chip-on:hover,
 .ll-pc-fan-on,
 .ll-fan-step-on {
   border-color: #ececec;
@@ -905,6 +907,7 @@ a {
   color: rgba(0, 0, 0, 0.6);
 }
 
+.ll-pc-chip-on::before,
 .ll-choice-active::before {
   content: "✓";
   margin-right: 0.3rem;

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Scheme, type Settings } from "../api";
 import { messageOf, remember, remembered } from "../lib";
 import {
-  animatedScheme, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, viewBox, effectsFromScheme,
+  animatedScheme, covers, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, toggleKeys, viewBox, effectsFromScheme,
   type Led, type Pattern,
 } from "../pc";
 import { ColorInput, Slider, Toggle } from "./controls";
@@ -185,6 +185,7 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
     if (removed) toast(`${scheme.name} deleted`, { label: "Undo", run: () => act(() => lumia.create("scenes", schemePayload(scheme)), `Could not restore ${scheme.name}.`) });
   };
   const brushOn = (keys: string[]) => change(paint(pattern, keys, erasing ? pattern.background : brush));
+  const paintGroup = (keys: string[]) => change(erasing ? paint(pattern, keys, pattern.background) : toggleKeys(pattern, keys, brush));
   const pickBrush = (color: string) => { setBrush(color.toUpperCase()); setErasing(false); };
   const yours = new Map(mine.map((group) => [group.name.toLowerCase(), group]));
   const brushName = PALETTE.find(([hex]) => hex === brush)?.[1] ?? settings.preset_colors[brush] ?? settings.preset_colors[brush.toLowerCase()] ?? brush;
@@ -218,17 +219,16 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
         {leds.length > 0 && (
           <div className="ll-pc-row-chips" role="group" aria-label="Paint a group">
             <span className="ll-meta" title={keyboard ? "Dashed chips are your shortcut keys" : undefined}>Paint</span>
-            <button className="ll-pc-chip" type="button" title={`Every ${keyboard ? "key" : "LED"} with the ${erasing ? "eraser" : "brush"}`}
-              onClick={() => brushOn(leds.map((led) => led.key))}>
-              All {what}
-            </button>
-            {Object.entries(groups).map(([group, keys]) => {
-              const own = yours.get(group);
+            {[["", leds.map((led) => led.key)] as const, ...Object.entries(groups)].map(([group, keys]) => {
+              const own = group ? yours.get(group) : undefined;
+              const on = covers(pattern, [...keys]);
+              const classes = ["ll-pc-chip", own && "ll-pc-chip-mine", on && "ll-pc-chip-on"].filter(Boolean).join(" ");
+              const label = group ? (own?.name ?? GROUP_LABELS[group] ?? group) : `All ${what}`;
               return (
-                <button className={own ? "ll-pc-chip ll-pc-chip-mine" : "ll-pc-chip"} type="button" key={group} onClick={() => brushOn(keys)}
-                  title={own ? `Your shortcut keys: ${keys.join(", ")}` : `${keys.length} ${what}`}>
+                <button className={classes} type="button" key={group || "all"} aria-pressed={on} onClick={() => paintGroup([...keys])}
+                  title={on ? `${label} painted: click again with the same color to clear them` : group ? (own ? `Your shortcut keys: ${keys.join(", ")}` : `${keys.length} ${what}`) : `Every ${keyboard ? "key" : "LED"} with the ${erasing ? "eraser" : "brush"}`}>
                   {own && <span className="ll-shortcut-dot" style={{ background: own.color ?? "var(--lv-muted)" }} aria-hidden="true" />}
-                  {own?.name ?? GROUP_LABELS[group] ?? group}
+                  {label}
                 </button>
               );
             })}

@@ -76,3 +76,15 @@ describe("keyboard layout", () => {
     expect(at("LeftShift").x + at("LeftShift").w / 2).toBeLessThanOrEqual(at("Z").x - at("Z").w / 2);
   });
 });
+
+describe("Paint chips", () => {
+  it("are selected when all their keys are painted, and clear when clicked again with the same color", async () => {
+    const { covers, toggleKeys } = await import("./pc");
+    const start = { background: "#000000", brightness: 100, keys: { W: "#FF0000" } };
+    expect(covers(start, ["W", "A"])).toBe(false);
+    const painted = toggleKeys(start, ["W", "A"], "#ff0000");
+    expect(covers(painted, ["W", "A"])).toBe(true);
+    expect(toggleKeys(painted, ["W", "A"], "#FF0000").keys).toEqual({});
+    expect(toggleKeys(painted, ["W", "A"], "#00FF00").keys).toEqual({ W: "#00FF00", A: "#00FF00" });
+  });
+});
