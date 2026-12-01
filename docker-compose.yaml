@@ -124,6 +124,28 @@ services:
       retries: 2
       start_period: 5s
 
+  # FanControl on the PC, through the iCUE bridge's fan helper (bridge/lumia_fans.ps1): healthy while the helper
+  # has answered within the last minute and FanControl is reachable, not just while the bridge's port is open.
+  # Same host:port as the bridge (LUNALUMIA_FANS_WATCH, else LUNALUMIA_ICUE_WATCH) and its token. Only a health
+  # check, started like the others (profile "host"). Blank address: it exits.
+  fancontrol:
+    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.2.0}
+    profiles: ["host"]
+    network_mode: bridge
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: on-failure
+    environment:
+      WATCH: ${LUNALUMIA_FANS_WATCH:-${LUNALUMIA_ICUE_WATCH:-}}
+      TOKEN: ${LUNALUMIA_ICUE_TOKEN:-}
+    entrypoint: ["sh", "-c", "test -n \"$$WATCH\" || exit 0; exec sleep infinity"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import json, os, urllib.request; request = urllib.request.Request('http://%s/fans' % os.environ['WATCH'], headers={'Authorization': 'Bearer ' + os.environ['TOKEN']}); state = json.load(urllib.request.urlopen(request, timeout=8)); assert state.get('running') and state.get('fan_control') and not state.get('error'), state.get('error') or 'the fan helper is not running'"]
+      interval: 30s
+      timeout: 10s
+      retries: 2
+      start_period: 5s
+
 networks:
   sentia_network:
     external: true
