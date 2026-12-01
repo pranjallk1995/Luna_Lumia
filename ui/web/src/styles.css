@@ -2309,16 +2309,20 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-fan { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.65rem; border: 1px solid transparent; border-radius: 0.6rem; background: none; color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .ll-pc-fan:hover:not(:disabled) { background: var(--lv-control-hover); }
 .ll-pc-fan:disabled { opacity: 0.45; cursor: default; }
-.ll-pc-fan-on { border-color: var(--lv-accent); color: var(--lv-strong); }
+.ll-pc-fan svg { flex: none; }
 .ll-pc-fans-problem { display: inline-flex; padding: 0 0.35rem; color: var(--lv-danger, #ffb020); }
 /* Home: the fan modes as icon chips in the Now strip; names show from wide screens up */
 .ll-pc-fans-compact { padding: 0; border: 0; background: none; }
 .ll-pc-fans-compact .ll-pc-fan { padding: 0.3rem 0.5rem; border-color: var(--lv-border); }
-.ll-pc-fans-compact .ll-pc-fan-on { border-color: var(--lv-accent); }
 @media (max-width: 1100px) { .ll-pc-fans-compact .ll-pc-fan-name { display: none; } }
-/* On Home the four modes share the cell's whole width, each chip an equal part */
-.ll-now-fans .ll-pc-fans-compact { flex: 1 1 auto; align-self: stretch; flex-wrap: nowrap; min-width: 0; }
-.ll-now-fans .ll-pc-fan { flex: 1 1 0; justify-content: center; min-width: 0; min-height: 2.2rem; }
+/* On Home the four modes share the cell's whole width, each chip as wide as its name and icon need, then an equal share of the rest */
+.ll-now-fans .ll-pc-fans-compact { flex: 1 1 auto; align-self: stretch; flex-wrap: nowrap; min-width: 0; container-type: inline-size; }
+/* Too narrow for names and icons both: the names stay, the icons go */
+@container (max-width: 23rem) { .ll-now-fans .ll-pc-fan svg { display: none; } }
+.ll-now-fans .ll-pc-fan { flex: 1 1 auto; justify-content: center; min-width: 0; min-height: 2.2rem; }
+.ll-pc-fan-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The chosen mode keeps the solid light pill of every selected choice; the fan rules above would otherwise undo it. */
+.ll-pc-fan.ll-pc-fan-on, .ll-pc-fan.ll-pc-fan-on:hover:not(:disabled) { border-color: #ececec; background: #ececec; color: #111111; font-weight: 600; }
 /* PC tab: fan speeds as an "all fans" bar and a tile per fan whose icon turns with its speed */
 .ll-fan-speeds { margin: 0.5rem 0 0; }
 .ll-fan-speeds > summary { display: flex; align-items: center; gap: 0.6rem; }
@@ -2328,7 +2332,7 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-fan-steps { display: flex; gap: 0.3rem; }
 .ll-fan-step { padding: 0.3rem 0.55rem; border: 1px solid var(--lv-border); border-radius: 0.5rem; background: none; color: inherit; font: inherit; font-size: 0.8rem; cursor: pointer; }
 .ll-fan-step:hover { background: var(--lv-control-hover); }
-.ll-fan-step-on { border-color: var(--lv-accent); color: var(--lv-strong); }
+.ll-fan-step.ll-fan-step-on, .ll-fan-step.ll-fan-step-on:hover { border-color: #ececec; background: #ececec; color: #111111; font-weight: 600; }
 .ll-fan-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
 .ll-fan-tile { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.8rem 0.55rem; border: 1px solid var(--lv-border); border-radius: 0.8rem; background: var(--lv-surface); }
 .ll-fan-tile-head { display: flex; align-items: center; gap: 0.55rem; }
