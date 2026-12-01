@@ -51,7 +51,7 @@ export function AddPicture({ kind, id, name, settings, own, className }: Props) 
         {busy ? "Storing…" : own ? "Change image" : "Add image"}
       </button>
       <input ref={input} type="file" hidden accept={settings.picture_types.map((type) => `.${type}`).join(",")}
-        onChange={(event) => { store(event.target.files?.[0]); event.target.value = ""; }} />
+        onChange={(event) => { void store(event.target.files?.[0]); event.target.value = ""; }} />
     </>
   );
 }

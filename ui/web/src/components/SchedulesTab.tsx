@@ -205,7 +205,7 @@ function ScheduleForm({ dashboard, settings, editing, onSaved, onDeleted }: TabP
   const [error, setError] = useState("");
 
   const toggleDay = (day: number) =>
-    setDays((current) => (current.includes(day) ? current.filter((other) => other !== day) : [...current, day].sort()));
+    setDays((current) => (current.includes(day) ? current.filter((other) => other !== day) : [...current, day].sort((a, b) => a - b)));
 
   const preview = when === "time" ? null : shifted(dashboard.location?.[when], offset);
   // Rooms, groups, and every light: the places a schedule can act on, as chips; single lights in a menu.

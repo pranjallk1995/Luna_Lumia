@@ -91,7 +91,7 @@ function SolidBuilder({ dashboard, settings, editing, onSaved }: TabProps & { ed
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return setError("Give the scheme a name.");
-    save({ name, kind: "solid", brightness, ...valuePayload(value) });
+    void save({ name, kind: "solid", brightness, ...valuePayload(value) });
   };
 
   return (
@@ -150,7 +150,7 @@ function SequenceBuilder({ dashboard, settings, editing, onSaved }: TabProps & {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) return setError("Give the sequence a name.");
-    save({
+    void save({
       name,
       kind: "sequence",
       loops,
