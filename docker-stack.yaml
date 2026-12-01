@@ -22,7 +22,7 @@ x-update: &update
     delay: 5s
 
 x-ui: &ui
-  image: ghcr.io/pranjallk1995/luna-lumia-ui:${LUNA_IMAGE_TAG:-v3.3.0}
+  image: ghcr.io/pranjallk1995/luna-lumia-ui:${LUNA_IMAGE_TAG:-v3.3.1}
   working_dir: /workspace/ui
   environment:
     LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
@@ -40,7 +40,7 @@ x-ui: &ui
 
 services:
   mcp:
-    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.3.0}
+    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.3.1}
     working_dir: /workspace/mcp
     environment:
       LUNA_SSO_URL: ${LUNA_SSO_URL:-http://localhost:19001}
