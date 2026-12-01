@@ -12,13 +12,18 @@ from app.data.repositories import (
     WeatherSchemeRepository,
 )
 
+# The fades the presets name.
+QUICK_FADE = "Quick fade"
+SLOW_FADE = "Slow fade"
+LONG_FADE = "Long fade"
+
 TRANSITIONS = (
     TransitionCreate(name="Instant", duration_ms=0, curve="linear"),
     TransitionCreate(name="Flicker", duration_ms=150, curve="linear"),
-    TransitionCreate(name="Quick fade", duration_ms=400, curve="ease-out"),
+    TransitionCreate(name=QUICK_FADE, duration_ms=400, curve="ease-out"),
     TransitionCreate(name="Smooth", duration_ms=1_500, curve="ease-in-out"),
-    TransitionCreate(name="Slow fade", duration_ms=5_000, curve="ease-in-out"),
-    TransitionCreate(name="Long fade", duration_ms=60_000, curve="linear"),
+    TransitionCreate(name=SLOW_FADE, duration_ms=5_000, curve="ease-in-out"),
+    TransitionCreate(name=LONG_FADE, duration_ms=60_000, curve="linear"),
 )
 
 # Solid schemes: (name, color or Kelvin temperature, brightness %).
@@ -45,11 +50,11 @@ SEQUENCES: dict[str, tuple[bool, tuple]] = {
         ("#FF9A30", 68, 220, "Flicker"),
     )),
     "Fireplace": (True, (
-        ("#FF4500", 85, 500, "Quick fade"),
-        ("#FF7F24", 60, 300, "Quick fade"),
-        ("#FF5A00", 95, 450, "Quick fade"),
-        ("#E63E00", 55, 350, "Quick fade"),
-        ("#FF6A10", 75, 400, "Quick fade"),
+        ("#FF4500", 85, 500, QUICK_FADE),
+        ("#FF7F24", 60, 300, QUICK_FADE),
+        ("#FF5A00", 95, 450, QUICK_FADE),
+        ("#E63E00", 55, 350, QUICK_FADE),
+        ("#FF6A10", 75, 400, QUICK_FADE),
     )),
     "Party": (True, (
         ("#FF2D55", 100, 600, "Instant"),
@@ -59,16 +64,16 @@ SEQUENCES: dict[str, tuple[bool, tuple]] = {
         ("#BF5AF2", 100, 600, "Instant"),
     )),
     "Ocean": (True, (
-        ("#0A84FF", 60, 1_000, "Slow fade"),
-        ("#00C7BE", 75, 1_000, "Slow fade"),
-        ("#5AC8FA", 55, 1_000, "Slow fade"),
-        ("#30B0C7", 70, 1_000, "Slow fade"),
+        ("#0A84FF", 60, 1_000, SLOW_FADE),
+        ("#00C7BE", 75, 1_000, SLOW_FADE),
+        ("#5AC8FA", 55, 1_000, SLOW_FADE),
+        ("#30B0C7", 70, 1_000, SLOW_FADE),
     )),
     "Sunrise": (False, (
         ("#FF3B1F", 5, 0, "Instant"),
-        ("#FF7A33", 35, 0, "Long fade"),
-        (2700, 70, 0, "Long fade"),
-        (4500, 100, 0, "Long fade"),
+        ("#FF7A33", 35, 0, LONG_FADE),
+        (2700, 70, 0, LONG_FADE),
+        (4500, 100, 0, LONG_FADE),
     )),
 }
 
@@ -90,22 +95,22 @@ WEATHER_SOLIDS = (
 )
 WEATHER_SEQUENCES: dict[str, tuple[bool, tuple]] = {
     "Weather · Rain day": (True, (
-        (3500, 80, 20_000, "Long fade"),
-        ("#A9C1D9", 70, 20_000, "Long fade"),
+        (3500, 80, 20_000, LONG_FADE),
+        ("#A9C1D9", 70, 20_000, LONG_FADE),
     )),
     "Weather · Rain night": (True, (
-        ("#FF9F5A", 40, 20_000, "Long fade"),
-        ("#E07A4F", 32, 20_000, "Long fade"),
+        ("#FF9F5A", 40, 20_000, LONG_FADE),
+        ("#E07A4F", 32, 20_000, LONG_FADE),
     )),
     "Weather · Thunderstorm day": (True, (
-        (3200, 65, 12_000, "Slow fade"),
+        (3200, 65, 12_000, SLOW_FADE),
         (6500, 100, 80, "Instant"),
         (3200, 65, 150, "Flicker"),
         (6500, 100, 60, "Instant"),
         (3200, 65, 20_000, "Flicker"),
     )),
     "Weather · Thunderstorm night": (True, (
-        ("#FF8A3D", 35, 15_000, "Slow fade"),
+        ("#FF8A3D", 35, 15_000, SLOW_FADE),
         ("#DDE6FF", 80, 80, "Instant"),
         ("#FF8A3D", 35, 150, "Flicker"),
         ("#DDE6FF", 70, 60, "Instant"),
@@ -122,29 +127,29 @@ MUSIC_SOLIDS = (
 )
 MUSIC_SEQUENCES: dict[str, tuple[bool, tuple]] = {
     "Music · Sleep": (True, (
-        ("#9DBEFF", 20, 10_000, "Long fade"),
-        ("#B8D4FF", 14, 10_000, "Long fade"),
-        ("#86AEEB", 18, 10_000, "Long fade"),
+        ("#9DBEFF", 20, 10_000, LONG_FADE),
+        ("#B8D4FF", 14, 10_000, LONG_FADE),
+        ("#86AEEB", 18, 10_000, LONG_FADE),
     )),
     "Music · Calm": (True, (
-        ("#7FD3D0", 45, 8_000, "Slow fade"),
-        ("#9AB8F0", 40, 8_000, "Slow fade"),
-        ("#B9A6E8", 42, 8_000, "Slow fade"),
+        ("#7FD3D0", 45, 8_000, SLOW_FADE),
+        ("#9AB8F0", 40, 8_000, SLOW_FADE),
+        ("#B9A6E8", 42, 8_000, SLOW_FADE),
     )),
     "Music · Cozy": (True, (
-        ("#FFB067", 55, 6_000, "Slow fade"),
-        ("#FF9A4D", 48, 6_000, "Slow fade"),
-        (2700, 58, 6_000, "Slow fade"),
+        ("#FFB067", 55, 6_000, SLOW_FADE),
+        ("#FF9A4D", 48, 6_000, SLOW_FADE),
+        (2700, 58, 6_000, SLOW_FADE),
     )),
     "Music · Romantic": (True, (
-        ("#FF6F91", 40, 5_000, "Slow fade"),
-        ("#FF8A65", 45, 5_000, "Slow fade"),
-        ("#E0558B", 36, 5_000, "Slow fade"),
+        ("#FF6F91", 40, 5_000, SLOW_FADE),
+        ("#FF8A65", 45, 5_000, SLOW_FADE),
+        ("#E0558B", 36, 5_000, SLOW_FADE),
     )),
     "Music · Melancholic": (True, (
-        ("#3D5AFE", 30, 8_000, "Slow fade"),
-        ("#5C6BC0", 26, 8_000, "Slow fade"),
-        ("#4A6FA5", 32, 8_000, "Slow fade"),
+        ("#3D5AFE", 30, 8_000, SLOW_FADE),
+        ("#5C6BC0", 26, 8_000, SLOW_FADE),
+        ("#4A6FA5", 32, 8_000, SLOW_FADE),
     )),
     "Music · Upbeat": (True, (
         ("#FFC145", 85, 1_500, "Smooth"),
@@ -153,10 +158,10 @@ MUSIC_SEQUENCES: dict[str, tuple[bool, tuple]] = {
         ("#FF9F1C", 85, 1_500, "Smooth"),
     )),
     "Music · Energetic": (True, (
-        ("#FF0055", 100, 400, "Quick fade"),
-        ("#7A00FF", 100, 400, "Quick fade"),
-        ("#00C2FF", 100, 400, "Quick fade"),
-        ("#FFB800", 100, 400, "Quick fade"),
+        ("#FF0055", 100, 400, QUICK_FADE),
+        ("#7A00FF", 100, 400, QUICK_FADE),
+        ("#00C2FF", 100, 400, QUICK_FADE),
+        ("#FFB800", 100, 400, QUICK_FADE),
     )),
 }
 
