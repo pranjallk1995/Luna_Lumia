@@ -5,6 +5,7 @@ import {
   everydaySchemes,
   homeTiles,
   parseTargetKey,
+  placesOf,
   playingNow,
   playingScheme,
   selectedLights,
@@ -267,7 +268,27 @@ describe("Home", () => {
 
   it("names what is playing and where", () => {
     expect(playingScheme(home, [{ id: 1 }])?.name).toBe("Candle light");
-    expect(playingNow(home)).toEqual([{ scheme: home.scenes[0], places: ["Den"], lights: 1 }]);
+    expect(playingNow(home)).toEqual([{ scheme: home.scenes[0], places: ["B1"], lights: 1 }]);
+  });
+
+  it("names a room only when all of its lights are in the set", () => {
+    const office = {
+      lights: [1, 2, 3, 4, 5, 6, 7].map((id) => bulb(id)),
+      rooms: [
+        { id: 10, name: "Office", kind: "room", light_ids: [1, 2, 3, 4, 5, 6] },
+        { id: 11, name: "Den", kind: "room", light_ids: [7] },
+      ],
+      groups: [
+        { id: 20, name: "PC Lights", kind: "group", light_ids: [2, 3, 4, 5, 6] },
+        { id: 21, name: "PC Cabinet", kind: "group", light_ids: [4, 5, 6] },
+      ],
+    } as unknown as Dashboard;
+    expect(placesOf(office, [2, 3, 4, 5, 6])).toEqual(["PC Lights"]);
+    expect(placesOf(office, [1, 2, 3, 4, 5, 6])).toEqual(["Office"]);
+    expect(placesOf(office, [4, 5, 6, 7])).toEqual(["Den", "PC Cabinet"]);
+    expect(placesOf(office, [1, 4, 5, 6])).toEqual(["PC Cabinet", "B1"]);
+    expect(placesOf(office, [1, 2])).toEqual(["Office (2 of 6)"]);
+    expect(placesOf(office, [3])).toEqual(["B3"]);
   });
 
   it("offers everyday schemes, the playing one first", () => {

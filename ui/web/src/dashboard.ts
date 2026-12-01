@@ -374,14 +374,45 @@ export function playingScheme({ playing, scenes }: Pick<Dashboard, "playing" | "
   return scenes.find((scheme) => scheme.id === id);
 }
 
-/** Each playing scheme with where it plays: its rooms, and lights in no room by name. */
-export function playingNow(dashboard: Pick<Dashboard, "playing" | "scenes" | "lights" | "rooms">): { scheme?: Scheme; places: string[]; lights: number }[] {
+/**
+ * Names a set of lights as plainly as it can: the room or group that is exactly those lights, else each room whose
+ * lights are all in it, then each group of two or more whose lights are all in it, then the rest by name, or as
+ * "Office (3 of 6)" when several are left in one room. A room is named only when all of its lights are in the set.
+ */
+export function placesOf(dashboard: Pick<Dashboard, "lights" | "rooms" | "groups">, lightIds: number[]): string[] {
+  const ids = new Set(lightIds);
+  const exactly = (collection: Collection) => collection.light_ids.length === ids.size && collection.light_ids.every((id) => ids.has(id));
+  const exact = dashboard.rooms.find(exactly) ?? dashboard.groups.find(exactly);
+  if (exact) return [exact.name];
+  const left = new Set(ids);
+  const names: string[] = [];
+  const within = (collection: Collection) => collection.light_ids.length > 0 && collection.light_ids.every((id) => left.has(id));
+  const take = (collection: Collection) => {
+    names.push(collection.name);
+    for (const id of collection.light_ids) left.delete(id);
+  };
+  dashboard.rooms.filter(within).forEach(take);
+  for (const group of [...dashboard.groups].sort((a, b) => b.light_ids.length - a.light_ids.length)) {
+    if (group.light_ids.length > 1 && within(group)) take(group);
+  }
+  const lightName = (id: number) => dashboard.lights.find((light) => light.id === id)?.name ?? "a light";
+  const partial = new Map<Collection | undefined, number[]>();
+  for (const id of left) {
+    const room = roomOf(dashboard, id);
+    partial.set(room, [...(partial.get(room) ?? []), id]);
+  }
+  for (const [room, some] of partial) {
+    if (room && some.length > 1) names.push(`${room.name} (${some.length} of ${room.light_ids.length})`);
+    else names.push(...some.map(lightName));
+  }
+  return [...new Set(names)];
+}
+
+/** Each playing scheme with where it plays (see placesOf). */
+export function playingNow(dashboard: Pick<Dashboard, "playing" | "scenes" | "lights" | "rooms" | "groups">): { scheme?: Scheme; places: string[]; lights: number }[] {
   const byScheme = new Map<number, number[]>();
   for (const [lightId, schemeId] of Object.entries(dashboard.playing)) byScheme.set(schemeId, [...(byScheme.get(schemeId) ?? []), Number(lightId)]);
-  return [...byScheme].map(([schemeId, ids]) => {
-    const places = ids.map((id) => roomOf(dashboard, id)?.name ?? dashboard.lights.find((light) => light.id === id)?.name ?? "a light");
-    return { scheme: dashboard.scenes.find((scheme) => scheme.id === schemeId), places: [...new Set(places)], lights: ids.length };
-  });
+  return [...byScheme].map(([schemeId, ids]) => ({ scheme: dashboard.scenes.find((scheme) => scheme.id === schemeId), places: placesOf(dashboard, ids), lights: ids.length }));
 }
 
 /** The schedule that runs next, within a week, and what it acts on. */

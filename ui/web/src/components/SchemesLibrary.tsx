@@ -4,7 +4,7 @@ import { CloudSun, Music, Pencil, Play, Plus, Search, Square, Trash2 } from "luc
 import { useState } from "react";
 
 import { lumia, useAct, type Automation, type Dashboard, type Scheme, type Settings } from "../api";
-import { parseTargetKey, roomOf, schemeDetails, schemePayload, schemeSegments, selectedLights, targetKey } from "../dashboard";
+import { parseTargetKey, placesOf, schemeDetails, schemePayload, schemeSegments, selectedLights, targetKey } from "../dashboard";
 import { Toggle } from "./controls";
 import { Dialog } from "./Dialog";
 import type { Selection } from "./HomeTab";
@@ -40,11 +40,8 @@ function Strip({ scheme, dashboard, className }: { scheme: Scheme; dashboard: Da
   );
 }
 
-/** Where a scheme plays: its rooms, and lights in no room by name. */
-function places(dashboard: Dashboard, lightIds: number[]) {
-  const names = lightIds.map((id) => roomOf(dashboard, id)?.name ?? dashboard.lights.find((light) => light.id === id)?.name ?? "a light");
-  return [...new Set(names)].join(", ");
-}
+/** Where a scheme plays (see placesOf). */
+const places = (dashboard: Dashboard, lightIds: number[]) => placesOf(dashboard, lightIds).join(", ");
 
 function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit }: { scheme: Scheme; dashboard: Dashboard; chosen: number[]; onPlay: () => void; onEdit: () => void }) {
   const act = useAct();
