@@ -300,6 +300,31 @@ class HotkeyWorker:
                     LOG.warning("Hotkeys: could not list the PC bridges: %s", error)
                 self.stop_event.wait(self.SCAN_SECONDS)
 
+    def send_hotkeys(self, host: str, port: int, sent: tuple | None) -> tuple | None:
+        """Send the bridge the hotkeys and apps when they changed or it restarted; what it has now."""
+        combos, opens = self.shortcuts.combos(), self.shortcuts.opens()
+        self.shortcuts.changed.clear()
+        boot = (self.shortcuts.bridge_status.get((host, port)) or {}).get("boot")
+        if sent == (combos, opens, boot):
+            return sent
+        reply = self.shortcuts.icue.set_hotkeys(host, port, combos, opens)
+        refused = self.shortcuts._remember((host, port), reply)["refused"]
+        if refused:
+            LOG.warning("Hotkeys refused on %s: %s", host, refused)
+        return (combos, opens, reply.get("boot"))
+
+    def handle_presses(self, presses: list[dict]) -> None:
+        for press in presses:
+            if "opened" in press or "error" in press:  # an app the bridge opened itself
+                row = self.shortcuts.hotkeys.by_combo(press["combo"])
+                if row:
+                    self.shortcuts.hotkeys.mark_pressed(row["id"])
+                continue
+            try:
+                asyncio.run(self.shortcuts.press(press["combo"]))
+            except Exception as error:  # noqa: BLE001 - one failed press must not stop the rest
+                LOG.warning("Hotkey %s failed: %s", press.get("combo"), error)
+
     def follow(self, host: str, port: int) -> None:
         with tenancy.acting_as(tenancy.OWNER):
             sent: tuple | None = None
@@ -309,15 +334,7 @@ class HotkeyWorker:
                     self.shortcuts.bridge_status.pop((host, port), None)
                     return
                 try:
-                    combos, opens = self.shortcuts.combos(), self.shortcuts.opens()
-                    self.shortcuts.changed.clear()
-                    boot = (self.shortcuts.bridge_status.get((host, port)) or {}).get("boot")
-                    if sent != (combos, opens, boot):
-                        reply = self.shortcuts.icue.set_hotkeys(host, port, combos, opens)
-                        refused = self.shortcuts._remember((host, port), reply)["refused"]
-                        sent = (combos, opens, reply.get("boot"))
-                        if refused:
-                            LOG.warning("Hotkeys refused on %s: %s", host, refused)
+                    sent = self.send_hotkeys(host, port, sent)
                     reply = self.shortcuts.icue.hotkey_presses(host, port, after, self.POLL_SECONDS)
                     status = self.shortcuts.bridge_status[(host, port)]
                     if reply.get("boot") != status.get("boot"):
@@ -326,16 +343,7 @@ class HotkeyWorker:
                         continue
                     status["at"] = time.time()
                     if after is not None:
-                        for press in reply.get("presses") or []:
-                            if "opened" in press or "error" in press:  # an app the bridge opened itself
-                                row = self.shortcuts.hotkeys.by_combo(press["combo"])
-                                if row:
-                                    self.shortcuts.hotkeys.mark_pressed(row["id"])
-                                continue
-                            try:
-                                asyncio.run(self.shortcuts.press(press["combo"]))
-                            except Exception as error:  # noqa: BLE001 - one failed press must not stop the rest
-                                LOG.warning("Hotkey %s failed: %s", press.get("combo"), error)
+                        self.handle_presses(reply.get("presses") or [])
                     after = reply.get("seq", after)
                 except LookupError:
                     self.shortcuts.bridge_status[(host, port)] = {"ok": False, "error": UPDATE_BRIDGE, "at": time.time()}

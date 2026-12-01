@@ -323,30 +323,37 @@ class SceneCreate(BaseModel):
 
     @model_validator(mode="after")
     def valid_kind(self):
-        if self.kind == "solid":
-            if (self.color is None) == (self.color_temp is None):
-                raise ValueError("A solid scheme needs exactly one of color or color_temp")
-            if self.brightness is None:
-                raise ValueError("A solid scheme needs a brightness")
-            if self.steps:
-                raise ValueError("A solid scheme has no steps")
-            self.color = self.color.upper() if self.color else None
-        elif self.kind == "keys":
-            if not 1 <= len(self.steps) <= self.MAX_STEPS:
-                raise ValueError(f"A per-key scheme needs 1 to {self.MAX_STEPS} steps")
-            if not any(step.keys or any(effect.keys for effect in step.effects or []) for step in self.steps):
-                raise ValueError("A per-key scheme colors or animates keys in at least one step")
-            self.color = self.color_temp = self.brightness = None
-        else:
-            # One step is enough when it moves: an effect such as a blink or a glow.
-            fewest = 1 if any(step.effects for step in self.steps) else 2
-            if not fewest <= len(self.steps) <= self.MAX_STEPS:
-                raise ValueError(f"A sequence needs {fewest} to {self.MAX_STEPS} steps"
-                                 + ("" if fewest == 1 else ", or one with an effect"))
-            if any(step.keys or any(effect.keys for effect in step.effects or []) for step in self.steps):
-                raise ValueError("Colors or effects per key need a per-key scheme (kind \"keys\")")
-            self.color = self.color_temp = self.brightness = None
+        {"solid": self.check_solid, "keys": self.check_keys}.get(self.kind, self.check_sequence)()
         return self
+
+    def moves_keys(self) -> bool:
+        return any(step.keys or any(effect.keys for effect in step.effects or []) for step in self.steps)
+
+    def check_solid(self) -> None:
+        if (self.color is None) == (self.color_temp is None):
+            raise ValueError("A solid scheme needs exactly one of color or color_temp")
+        if self.brightness is None:
+            raise ValueError("A solid scheme needs a brightness")
+        if self.steps:
+            raise ValueError("A solid scheme has no steps")
+        self.color = self.color.upper() if self.color else None
+
+    def check_keys(self) -> None:
+        if not 1 <= len(self.steps) <= self.MAX_STEPS:
+            raise ValueError(f"A per-key scheme needs 1 to {self.MAX_STEPS} steps")
+        if not self.moves_keys():
+            raise ValueError("A per-key scheme colors or animates keys in at least one step")
+        self.color = self.color_temp = self.brightness = None
+
+    def check_sequence(self) -> None:
+        # One step is enough when it moves: an effect such as a blink or a glow.
+        fewest = 1 if any(step.effects for step in self.steps) else 2
+        if not fewest <= len(self.steps) <= self.MAX_STEPS:
+            raise ValueError(f"A sequence needs {fewest} to {self.MAX_STEPS} steps"
+                             + ("" if fewest == 1 else ", or one with an effect"))
+        if self.moves_keys():
+            raise ValueError("Colors or effects per key need a per-key scheme (kind \"keys\")")
+        self.color = self.color_temp = self.brightness = None
 
 
 class KeyGroupCreate(BaseModel):

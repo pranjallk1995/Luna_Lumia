@@ -530,16 +530,25 @@ class LightService:
             result[protocol] = {"available": not failed, "error": str(outcome) if failed else None}
             if not failed:
                 result["devices"] += outcome
-        for name, led_count in {d["device"]: d["led_count"] for d in result["devices"] if d["protocol"] == "openrgb"}.items():
-            if not led_count:
-                result["warnings"].append(f"{name} has no LEDs in OpenRGB. Size its zones there before adding it.")
-            for other in result["devices"]:
-                if other["protocol"] == "icue" and self.same_device(name, other["device"]):
-                    result["warnings"].append(
-                        f"{name} (OpenRGB) and {other['device']} (iCUE) look like one device. Add it "
-                        "from one of them and turn off its detector in OpenRGB, or their lighting will fight."
-                    )
+        result["warnings"] += self.device_warnings(result["devices"])
         return result
+
+    @classmethod
+    def device_warnings(cls, devices: list[dict]) -> list[str]:
+        """OpenRGB devices without LEDs, and devices both OpenRGB and iCUE would drive."""
+        warnings = []
+        openrgb = {d["device"]: d["led_count"] for d in devices if d["protocol"] == "openrgb"}
+        icue = [d["device"] for d in devices if d["protocol"] == "icue"]
+        for name, led_count in openrgb.items():
+            if not led_count:
+                warnings.append(f"{name} has no LEDs in OpenRGB. Size its zones there before adding it.")
+            warnings += [
+                f"{name} (OpenRGB) and {other} (iCUE) look like one device. Add it "
+                "from one of them and turn off its detector in OpenRGB, or their lighting will fight."
+                for other in icue
+                if cls.same_device(name, other)
+            ]
+        return warnings
 
     def _pc_devices(self, host: str, protocol: str, found: list[tuple[str, int]], port: int) -> list[dict]:
         configured = {

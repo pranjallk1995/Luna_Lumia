@@ -179,17 +179,21 @@ class ICueLights:
                     return
                 try:
                     self._load_devices()
-                    for name, rgb in self.colors.items():
-                        if name in self.devices:
-                            self._paint(name, rgb)
-                    for name, colors in self.key_colors.items():
-                        if name in self.devices:
-                            self._paint_leds(name, colors)
+                    self._repaint()
                     if self.devices:
                         return
                 except ICueUnavailable as error:  # a later attempt or Lumia's next command tries again
                     log.warning("Could not take over iCUE's devices: %s", error)
             time.sleep(self.takeover_delay_seconds)
+
+    def _repaint(self) -> None:
+        """Show again the colors Lumia last set on each device that is here."""
+        for name, rgb in self.colors.items():
+            if name in self.devices:
+                self._paint(name, rgb)
+        for name, colors in self.key_colors.items():
+            if name in self.devices:
+                self._paint_leds(name, colors)
 
     def _check(self, error) -> None:
         if error != self.types.CorsairError.CE_Success:
@@ -595,106 +599,114 @@ class FanModes:
         raise ICueUnavailable("The fan helper did not answer")
 
 
+class BridgeHandler(BaseHTTPRequestHandler):
+    """The bridge's HTTP API; make_handler gives it the lights, token, hotkeys, and fans it serves."""
+
+    lights: ICueLights
+    token: str
+    hotkeys: HotkeyListener
+    fans: FanModes
+
+    protocol_version = "HTTP/1.1"
+
+    def reply(self, status: int, payload) -> None:
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_body(self, limit: int = MAX_BODY_BYTES) -> bytes:
+        size = int(self.headers.get("Content-Length") or 0)
+        if size > limit:
+            raise ValueError("Body too large")
+        return self.rfile.read(size)
+
+    def authorized(self) -> bool:
+        supplied = self.headers.get("Authorization", "")
+        return hmac.compare_digest(supplied.encode(), f"Bearer {self.token}".encode())
+
+    def guarded(self, action) -> None:
+        if not self.authorized():
+            self.close_connection = True
+            return self.reply(401, {"error": "Unauthorized"})
+        try:
+            self.reply(200, action())
+        except LookupError as error:
+            self.reply(404, {"error": str(error)})
+        except ICueUnavailable as error:
+            self.reply(503, {"error": str(error)})
+        except (ValueError, TypeError) as error:
+            self.close_connection = True
+            self.reply(400, {"error": str(error)})
+
+    def do_GET(self) -> None:
+        parts = self.path.split("/")
+        url = urlsplit(self.path)
+        if url.path == "/hotkeys/presses":
+            query = parse_qs(url.query)
+
+            def presses() -> dict:
+                after = int(query["after"][0]) if "after" in query else None
+                return self.hotkeys.wait_presses(after, float(query.get("wait", ["0"])[0]))
+
+            self.guarded(presses)
+        elif self.path == "/apps":
+            self.guarded(self.hotkeys.launcher.list)
+        elif self.path == "/devices":
+            self.guarded(self.lights.list)
+        elif self.path == "/fans":
+            self.guarded(self.fans.state)
+        elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "keys":
+            self.guarded(lambda: self.lights.keys(unquote(parts[2])))
+        else:
+            self.reply(404, {"error": NOT_FOUND})
+
+    def do_PUT(self) -> None:
+        parts = self.path.split("/")
+        if self.path == "/hotkeys":
+            def set_hotkeys() -> dict:
+                body = json.loads(self.read_body(MAX_KEYS_BODY_BYTES))
+                return self.hotkeys.set(body.get("combos"), body.get("open"))
+
+            self.guarded(set_hotkeys)
+        elif self.path == "/fans":
+            self.guarded(lambda: self.fans.set(self.read_body()))
+        elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "color":
+            name = unquote(parts[2])
+
+            def apply() -> dict:
+                self.lights.set_color(name, parse_rgb(self.read_body()))
+                return {"ok": True}
+
+            self.guarded(apply)
+        elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "keys":
+            name = unquote(parts[2])
+            self.guarded(lambda: self.lights.set_keys(name, *parse_keys(self.read_body(MAX_KEYS_BODY_BYTES))))
+        else:
+            self.close_connection = True
+            self.reply(404, {"error": NOT_FOUND})
+
+    def do_POST(self) -> None:
+        parts = self.path.split("/")
+        if len(parts) == 4 and parts[1] == "apps" and parts[3] == "open":
+            self.read_body()
+            self.guarded(lambda: self.hotkeys.launcher.open(unquote(parts[2])))
+        else:
+            self.close_connection = True
+            self.reply(404, {"error": NOT_FOUND})
+
+    def log_message(self, *args) -> None:
+        pass  # scheme frames would flood the log
+
+
 def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None = None,
                  fans: FanModes | None = None):
-    hotkeys = hotkeys or HotkeyListener()
-    fans = fans or FanModes(Path(__file__).resolve().parent)
-
-    class Handler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
-        def reply(self, status: int, payload) -> None:
-            body = json.dumps(payload).encode()
-            self.send_response(status)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def read_body(self, limit: int = MAX_BODY_BYTES) -> bytes:
-            size = int(self.headers.get("Content-Length") or 0)
-            if size > limit:
-                raise ValueError("Body too large")
-            return self.rfile.read(size)
-
-        def authorized(self) -> bool:
-            supplied = self.headers.get("Authorization", "")
-            return hmac.compare_digest(supplied.encode(), f"Bearer {token}".encode())
-
-        def guarded(self, action) -> None:
-            if not self.authorized():
-                self.close_connection = True
-                return self.reply(401, {"error": "Unauthorized"})
-            try:
-                self.reply(200, action())
-            except LookupError as error:
-                self.reply(404, {"error": str(error)})
-            except ICueUnavailable as error:
-                self.reply(503, {"error": str(error)})
-            except (ValueError, TypeError) as error:
-                self.close_connection = True
-                self.reply(400, {"error": str(error)})
-
-        def do_GET(self) -> None:
-            parts = self.path.split("/")
-            url = urlsplit(self.path)
-            if url.path == "/hotkeys/presses":
-                query = parse_qs(url.query)
-
-                def presses() -> dict:
-                    after = int(query["after"][0]) if "after" in query else None
-                    return hotkeys.wait_presses(after, float(query.get("wait", ["0"])[0]))
-
-                self.guarded(presses)
-            elif self.path == "/apps":
-                self.guarded(hotkeys.launcher.list)
-            elif self.path == "/devices":
-                self.guarded(lights.list)
-            elif self.path == "/fans":
-                self.guarded(fans.state)
-            elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "keys":
-                self.guarded(lambda: lights.keys(unquote(parts[2])))
-            else:
-                self.reply(404, {"error": NOT_FOUND})
-
-        def do_PUT(self) -> None:
-            parts = self.path.split("/")
-            if self.path == "/hotkeys":
-                def set_hotkeys() -> dict:
-                    body = json.loads(self.read_body(MAX_KEYS_BODY_BYTES))
-                    return hotkeys.set(body.get("combos"), body.get("open"))
-
-                self.guarded(set_hotkeys)
-            elif self.path == "/fans":
-                self.guarded(lambda: fans.set(self.read_body()))
-            elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "color":
-                name = unquote(parts[2])
-
-                def apply() -> dict:
-                    lights.set_color(name, parse_rgb(self.read_body()))
-                    return {"ok": True}
-
-                self.guarded(apply)
-            elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "keys":
-                name = unquote(parts[2])
-                self.guarded(lambda: lights.set_keys(name, *parse_keys(self.read_body(MAX_KEYS_BODY_BYTES))))
-            else:
-                self.close_connection = True
-                self.reply(404, {"error": NOT_FOUND})
-
-        def do_POST(self) -> None:
-            parts = self.path.split("/")
-            if len(parts) == 4 and parts[1] == "apps" and parts[3] == "open":
-                self.read_body()
-                self.guarded(lambda: hotkeys.launcher.open(unquote(parts[2])))
-            else:
-                self.close_connection = True
-                self.reply(404, {"error": NOT_FOUND})
-
-        def log_message(self, *args) -> None:
-            pass  # scheme frames would flood the log
-
-    return Handler
+    return type("Handler", (BridgeHandler,), {
+        "lights": lights, "token": token,
+        "hotkeys": hotkeys or HotkeyListener(), "fans": fans or FanModes(Path(__file__).resolve().parent),
+    })
 
 
 def main() -> None:

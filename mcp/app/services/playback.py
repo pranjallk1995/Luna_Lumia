@@ -98,6 +98,14 @@ def key_list(names: list[str], groups: dict[str, tuple[str, ...]]) -> tuple[str,
     return tuple(out)
 
 
+def paint(state: dict[str, Any], color: str, keys: dict[str, str] | None = None) -> None:
+    """Show one color on the whole light, and on every key when given them."""
+    state.pop("color_temp", None)
+    state["color"] = color
+    for name in keys or {}:
+        keys[name] = color
+
+
 @dataclass(frozen=True)
 class Motion:
     """An effect while a step holds (see models.Effect), timed from when the scheme started playing."""
@@ -266,36 +274,34 @@ class Step:
             if effect.keys:
                 for index, name in enumerate(effect.keys):
                     keys[name] = effect.toward(keys.get(name, self.hex), t, index)
-                continue
-            # The whole light.
-            if effect.type == "rainbow" or effect.to:
-                color = effect.toward(state.get("color") or self.hex, t)
-                state.pop("color_temp", None)
-                state["color"] = color
-                for name in keys:
-                    keys[name] = effect.toward(keys[name], t) if effect.type != "rainbow" else color
-                continue
-            # Toward dark: dim the brightness (bulbs cannot show dim colors); a blink's off half is off.
-            if effect.color:
-                state.pop("color_temp", None)
-                state["color"] = effect.color
-                for name in keys:
-                    keys[name] = effect.color
-            level = effect.level(t)
-            if effect.type in Motion.DISCRETE and level == 0:
-                state.pop("color_temp", None)
-                state["color"] = "#000000"
-                for name in keys:
-                    keys[name] = "#000000"
-                continue
-            low = Motion.GLOW_LOW if effect.type == "glow" else 0.0
-            state["brightness"] = max(1, round(self.brightness * (low + (1 - low) * level)))
+            elif effect.type == "rainbow" or effect.to:
+                self.shift(effect, state, keys, t)
+            else:
+                self.dim(effect, state, keys, t)
         moving = dict.fromkeys(name for effect in self.effects for name in effect.keys or ())
         if moving:
             # Keys in the order the effects move through them, so a light without these keys can lay the
             # colors along its own LEDs and its chase runs the same way (see LightRouter).
             state["keys"] = {**{name: keys[name] for name in moving}, **{name: color for name, color in keys.items() if name not in moving}}
         return state
+
+    def shift(self, effect: Motion, state: dict[str, Any], keys: dict[str, str], t: float) -> None:
+        """A whole-light effect toward another color, or round the rainbow."""
+        color = effect.toward(state.get("color") or self.hex, t)
+        paint(state, color)
+        for name in keys:
+            keys[name] = effect.toward(keys[name], t) if effect.type != "rainbow" else color
+
+    def dim(self, effect: Motion, state: dict[str, Any], keys: dict[str, str], t: float) -> None:
+        """Toward dark: dim the brightness (bulbs cannot show dim colors); a blink's off half is off."""
+        if effect.color:
+            paint(state, effect.color, keys)
+        level = effect.level(t)
+        if effect.type in Motion.DISCRETE and level == 0:
+            paint(state, "#000000", keys)
+            return
+        low = Motion.GLOW_LOW if effect.type == "glow" else 0.0
+        state["brightness"] = max(1, round(self.brightness * (low + (1 - low) * level)))
 
     def until_change(self, t: float) -> float:
         """How long the frame ``render(t)`` stays right."""
