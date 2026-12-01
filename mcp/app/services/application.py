@@ -53,6 +53,12 @@ from app.services.presets import WeatherPresets
 from app.services.sun import SunCalculator
 from app.core.config import AppConfig
 
+SCHEDULE_NOT_FOUND = "Schedule not found"
+SCENE_NOT_FOUND = "Scene not found"
+FINDING_PC_DEVICES = "Finding PC devices"
+GROUP_NOT_FOUND = "Room/group not found"
+LIGHT_NOT_FOUND = "Light not found"
+
 if TYPE_CHECKING:
     from app.integrations.visia import VisiaImageTagger
     from app.services.music import MusicService
@@ -100,7 +106,9 @@ class LightControlService:
         # A brightness/color/temperature command turns the bulb on (see the adapter),
         # so record that too instead of waiting for the next status poll.
         changes_light = any(v is not None for v in (state.brightness, state.color, state.color_temp))
-        powered_on = state.on if state.on is not None else (True if changes_light else None)
+        powered_on = state.on
+        if powered_on is None and changes_light:
+            powered_on = True
 
         results = await self._send(targets, state, color, powered_on)
         if self.follow_moved is None or all(item["ok"] for item in results):
@@ -122,7 +130,7 @@ class LightControlService:
     def _pc_light(self, light_id: int) -> Row:
         light = self.lights.get(light_id)
         if not light:
-            raise NotFoundError("Light not found")
+            raise NotFoundError(LIGHT_NOT_FOUND)
         if light.get("protocol") not in ("icue", "openrgb"):
             raise ValueError(f"{light['name']} is a bulb; only PC lights (iCUE and OpenRGB devices) take colors per key or LED")
         return light
@@ -305,7 +313,7 @@ class BackgroundImageService:
             raise ValueError("Send the picture as content_base64.")
         item = self.lights.get(item_id) if kind == "light" else self.collections.get(item_id)
         if not item or (kind != "light" and item.get("kind") != kind):
-            raise NotFoundError("Light not found" if kind == "light" else "Room/group not found")
+            raise NotFoundError(LIGHT_NOT_FOUND if kind == "light" else GROUP_NOT_FOUND)
         name = item["name"]
         stem = re.sub(r"[^0-9A-Za-z]+", "_", f"{name} {kind}").strip("_").lower() or kind
         image = self.tagger.store(stem, [kind, name.casefold()], content_base64)
@@ -316,13 +324,13 @@ class BackgroundImageService:
     def set_light_image(self, light_id: int, image_url: str | None) -> Row:
         light = self.lights.update_image(light_id, image_url)
         if not light:
-            raise NotFoundError("Light not found")
+            raise NotFoundError(LIGHT_NOT_FOUND)
         return self.tagged(light, image_url)
 
     def infer_light_image(self, light_id: int, room_name: str | None = None) -> Row:
         light = self.lights.get(light_id)
         if not light:
-            raise NotFoundError("Light not found")
+            raise NotFoundError(LIGHT_NOT_FOUND)
         catalog = self._required_catalog()
         supplied_name = (room_name or "").strip()
         room_key = RoomKeyDetector.for_name(supplied_name or light["name"])
@@ -349,7 +357,7 @@ class BackgroundImageService:
     def infer_collection_image(self, collection_id: int, room_name: str | None = None) -> Row:
         collection = self.collections.get(collection_id)
         if not collection:
-            raise NotFoundError("Room/group not found")
+            raise NotFoundError(GROUP_NOT_FOUND)
         catalog = self._required_catalog()
         supplied_name = (room_name or "").strip()
         room_key = RoomKeyDetector.detect(supplied_name or collection["name"])
@@ -379,7 +387,7 @@ class BackgroundImageService:
             return self.infer_collection_image(collection_id, room_name)
         collection = self.collections.update_image(collection_id, image_url)
         if not collection:
-            raise NotFoundError("Room/group not found")
+            raise NotFoundError(GROUP_NOT_FOUND)
         return self.tagged(collection, image_url)
 
 
@@ -413,12 +421,12 @@ class LightService:
     def rename(self, light_id: int, name: str) -> Row:
         light = self.lights.rename(light_id, name)
         if not light:
-            raise NotFoundError("Light not found")
+            raise NotFoundError(LIGHT_NOT_FOUND)
         return light
 
     def delete(self, light_id: int) -> None:
         if not self.lights.delete(light_id):
-            raise NotFoundError("Light not found")
+            raise NotFoundError(LIGHT_NOT_FOUND)
 
     @staticmethod
     def suggested_name(result: dict) -> str:
@@ -478,7 +486,7 @@ class LightService:
 
     async def discover_openrgb(self, host: str, port: int = DEFAULT_PORT) -> list[dict]:
         """List the devices an OpenRGB server on ``host`` offers, flagging those already added."""
-        tenancy.require_owner("Finding PC devices")
+        tenancy.require_owner(FINDING_PC_DEVICES)
         IPv4Address(host)
         controllers = await self.openrgb.devices(host, port)
         found = [(controller.name, controller.led_count) for controller in controllers]
@@ -494,7 +502,7 @@ class LightService:
 
     async def discover_icue(self, host: str, port: int = icue_integration.DEFAULT_PORT) -> list[dict]:
         """List the Corsair devices iCUE offers through the bridge on ``host``."""
-        tenancy.require_owner("Finding PC devices")
+        tenancy.require_owner(FINDING_PC_DEVICES)
         IPv4Address(host)
         devices = await self.icue.devices(host, port)
         found = [(item["device"], item["led_count"]) for item in devices]
@@ -510,7 +518,7 @@ class LightService:
         self, host: str, openrgb_port: int = DEFAULT_PORT, icue_port: int = icue_integration.DEFAULT_PORT
     ) -> dict:
         """Check a PC for OpenRGB and the iCUE bridge, and warn of devices both would drive."""
-        tenancy.require_owner("Finding PC devices")
+        tenancy.require_owner(FINDING_PC_DEVICES)
         IPv4Address(host)
         sources = {"openrgb": self.discover_openrgb(host, openrgb_port), "icue": self.discover_icue(host, icue_port)}
         found = await asyncio.gather(*sources.values(), return_exceptions=True)
@@ -850,7 +858,7 @@ class SceneService:
         known = self._known_transitions(entry)
         updated = self.scenes.update(scene_id, entry)
         if not updated:
-            raise NotFoundError("Scene not found")
+            raise NotFoundError(SCENE_NOT_FOUND)
         playing_ids = {light_id for light_id, playing in self.engine.playing().items() if playing == scene_id}
         if playing_ids:
             lights = [light for light in self.control.lights.targets("all", None) if light["id"] in playing_ids]
@@ -863,14 +871,14 @@ class SceneService:
     def get(self, scene_id: int) -> Row:
         scene = self.scenes.get(scene_id)
         if not scene:
-            raise NotFoundError("Scene not found")
+            raise NotFoundError(SCENE_NOT_FOUND)
         return scene
 
     def delete(self, scene_id: int) -> None:
         if self.get(scene_id)["is_preset"]:
             raise ValueError("Built-in schemes can't be deleted")
         if not self.scenes.delete(scene_id):
-            raise NotFoundError("Scene not found")
+            raise NotFoundError(SCENE_NOT_FOUND)
 
     async def apply(self, target_type: str, target_id: int | None, scene_id: int) -> dict[str, Any]:
         """Set a solid scheme, or start a sequence (replacing any already playing).
@@ -1052,7 +1060,7 @@ class ScheduleService:
     def get(self, schedule_id: int) -> Row:
         schedule = self.schedules.get(schedule_id)
         if not schedule:
-            raise NotFoundError("Schedule not found")
+            raise NotFoundError(SCHEDULE_NOT_FOUND)
         return schedule
 
     def first_run_date(self, entry: ScheduleCreate) -> date | None:
@@ -1084,12 +1092,12 @@ class ScheduleService:
         """Replace a schedule; its next run is worked out again from the new time."""
         updated = self.schedules.update(schedule_id, entry, self.first_run_date(entry))
         if not updated:
-            raise NotFoundError("Schedule not found")
+            raise NotFoundError(SCHEDULE_NOT_FOUND)
         return updated
 
     def delete(self, schedule_id: int) -> None:
         if not self.schedules.delete(schedule_id):
-            raise NotFoundError("Schedule not found")
+            raise NotFoundError(SCHEDULE_NOT_FOUND)
 
     async def execute(self, schedule: Row) -> None:
         target_type, target_id = schedule["target_type"], schedule["target_id"]

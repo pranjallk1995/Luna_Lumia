@@ -195,7 +195,7 @@ export const EFFECTS: { type: EffectType; label: string; hint: string }[] = [
 const FRAME_S = 0.12;
 const GLOW_LOW = 0.33;
 
-const toRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const toRgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const toHex = (rgb: number[]) => `#${rgb.map((c) => Math.max(0, Math.min(255, Math.round(c))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 
 /** Where in its cycle an effect is for the ``index``th key (0..1). */

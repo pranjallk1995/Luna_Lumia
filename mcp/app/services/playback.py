@@ -54,7 +54,12 @@ class ColorMath:
             if t <= 66
             else 288.1221695283 * (t - 60) ** -0.0755148492
         )
-        blue = 255 if t >= 66 else 0 if t <= 19 else 138.5177312231 * math.log(t - 10) - 305.0447927307
+        if t >= 66:
+            blue = 255
+        elif t <= 19:
+            blue = 0
+        else:
+            blue = 138.5177312231 * math.log(t - 10) - 305.0447927307
         return tuple(max(0, min(255, round(c))) for c in (red, green, blue))
 
     @classmethod
@@ -150,8 +155,12 @@ class Motion:
         if self.type == "rainbow":
             return self.hue(t, index)
         start = ColorMath.hex_to_rgb(self.color or base)
-        end = ColorMath.hex_to_rgb(self.to) if self.to else (
-            tuple(channel * self.GLOW_LOW for channel in start) if self.type == "glow" else (0, 0, 0))
+        if self.to:
+            end = ColorMath.hex_to_rgb(self.to)
+        elif self.type == "glow":
+            end = tuple(channel * self.GLOW_LOW for channel in start)
+        else:
+            end = (0, 0, 0)
         level = self.level(t, index)
         return ColorMath.rgb_to_hex(tuple(b + (a - b) * level for a, b in zip(start, end)))
 
@@ -458,7 +467,7 @@ class SceneEngine:
 
     async def _frame(self, playback: Playback, state: dict[str, Any]) -> None:
         playback.frame = state
-        sends =[self.send(ip, **state) for ip in list(playback.lights.values())]
+        sends =[self.send(ip, **state) for ip in playback.lights.copy().values()]
         try:
             await asyncio.wait_for(
                 asyncio.gather(*sends, return_exceptions=True), AppConfig.PLAYBACK_SEND_TIMEOUT_SECONDS
@@ -512,7 +521,7 @@ class SceneEngine:
                 position = clock.position()
                 state = clock.state(palette, position, pulses)
                 playback.frame = state
-                for ip in list(playback.lights.values()):
+                for ip in playback.lights.copy().values():
                     busy = sending.get(ip)
                     if (busy and not busy.done()) or sent.get(ip) == state:
                         continue
@@ -526,7 +535,7 @@ class SceneEngine:
             for task in sending.values():
                 task.cancel()
             with self._lock:
-                for light_id in list(playback.lights):
+                for light_id in playback.lights.copy():
                     if self.playbacks.get(light_id) is playback:
                         del self.playbacks[light_id]
 
@@ -548,7 +557,7 @@ class SceneEngine:
                     index = 0
         finally:
             with self._lock:
-                for light_id in list(playback.lights):
+                for light_id in playback.lights.copy():
                     if self.playbacks.get(light_id) is playback:
                         del self.playbacks[light_id]
 

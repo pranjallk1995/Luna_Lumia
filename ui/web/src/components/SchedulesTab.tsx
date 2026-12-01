@@ -21,6 +21,7 @@ import { messageOf } from "../lib";
 import { SectionHead, Toggle } from "./controls";
 import { Dialog } from "./Dialog";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 type TabProps = { dashboard: Dashboard; settings: Settings };
 type When = keyof typeof WHEN;
@@ -51,7 +52,7 @@ export function LocationDialog({ dashboard, onClose }: { dashboard: Dashboard; o
         </p>
         <label className="lv-field">
           Place
-          <input className="lv-input" name="name" placeholder="Home" maxLength={80} defaultValue={place?.name ?? ""} autoFocus />
+          <input className="lv-input" name="name" placeholder="Home" maxLength={80} defaultValue={place?.name ?? ""} ref={focusOnMount} />
         </label>
         <div className="lv-form-row">
           <label className="lv-field">

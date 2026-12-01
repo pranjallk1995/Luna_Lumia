@@ -82,7 +82,7 @@ function AddPc({ dashboard, settings }: TabProps) {
         <div>
           <strong>Add a PC's RGB devices</strong>
           <p className="lv-caption">Asks a PC running OpenRGB or Lumia's iCUE bridge what it can light.</p>
-          <input className="lv-input" name="host" placeholder="192.168.1.15" aria-label="PC IP address" required />
+          <input className="lv-input" name="host" placeholder="192.168.x.x" aria-label="PC IP address" required />
         </div>
         <button className="lv-button" type="submit" disabled={checking}>
           {checking ? "Checking…" : "Check"}
@@ -174,7 +174,7 @@ export function AddLights({ dashboard, settings, onClose }: TabProps & { onClose
             </label>
             <label className="lv-field">
               IP address
-              <input className="lv-input" name="ip" placeholder="192.168.1.20" required />
+              <input className="lv-input" name="ip" placeholder="192.168.x.x" required />
             </label>
           </div>
           {error && <p className="lv-alert lv-alert-error">{error}</p>}

@@ -3,7 +3,7 @@
 import type { Collection, Dashboard, Discovered, Light, MovedPcLights, Schedule, Scheme, Step, Target, Transition } from "./api";
 
 export const rgb = (hex: string) =>
-  [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16)).join(",");
+  [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16)).join(",");
 
 /** A white point in kelvin as an sRGB hex, after Tanner Helland's fit; close enough for a swatch. */
 export function kelvinColor(kelvin: number): string {

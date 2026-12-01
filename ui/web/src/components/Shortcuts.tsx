@@ -9,6 +9,7 @@ import { animate, animatedScheme, comboOf, keyLabel, leftToRight, type Led, type
 import { EffectPicker, useTicker } from "./Effects";
 import { ColorInput, Toggle } from "./controls";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 const PAINTED = "painted";
 const ALL = "all";
@@ -186,7 +187,7 @@ function KeyGroupForm({ group, painted, onDone }: { group?: KeyGroup; painted: s
   };
   return (
     <form className="ll-shortcut-form" onSubmit={submit}>
-      <input className="lv-input" value={name} maxLength={40} required autoFocus pattern="[A-Za-z0-9][A-Za-z0-9 _]*" placeholder="Name, e.g. Copy paste"
+      <input className="lv-input" value={name} maxLength={40} required ref={focusOnMount} pattern="[A-Za-z0-9][A-Za-z0-9 _]*" placeholder="Name, e.g. Copy paste"
         aria-label="Shortcut name" onChange={(event) => setName(event.target.value)} />
       <ColorInput label="Shortcut color" value={color} onCommit={setColor} />
       {group && (

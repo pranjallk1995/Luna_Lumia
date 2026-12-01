@@ -22,6 +22,7 @@ from app.core.models import HotkeyCreate, KeyGroupCreate, LightState
 from app.integrations.icue import KEY_GROUPS, ICueAdapter
 from app.data.repositories import HotkeyRepository, KeyGroupRepository, Row
 
+HOTKEY_NOT_FOUND = "Hotkey not found"
 LOG = logging.getLogger("uvicorn.error")
 UPDATE_BRIDGE = "This PC's iCUE bridge has no hotkeys yet: update it with bridge/install.ps1"
 
@@ -220,13 +221,13 @@ class ShortcutService:
         self._check(entry, hotkey_id)
         row = self.hotkeys.update(hotkey_id, entry)
         if not row:
-            raise NotFoundError("Hotkey not found")
+            raise NotFoundError(HOTKEY_NOT_FOUND)
         self.push()
         return row
 
     def delete_hotkey(self, hotkey_id: int) -> None:
         if not self.hotkeys.delete(hotkey_id):
-            raise NotFoundError("Hotkey not found")
+            raise NotFoundError(HOTKEY_NOT_FOUND)
         self.push()
 
     async def press(self, combo: str) -> dict[str, Any] | None:
@@ -239,7 +240,7 @@ class ShortcutService:
     async def press_id(self, hotkey_id: int) -> dict[str, Any]:
         row = self.hotkeys.get(hotkey_id)
         if not row:
-            raise NotFoundError("Hotkey not found")
+            raise NotFoundError(HOTKEY_NOT_FOUND)
         return await self.run(row)
 
     async def run(self, row: Row) -> dict[str, Any]:

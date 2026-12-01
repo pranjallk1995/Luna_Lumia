@@ -63,6 +63,7 @@ from operator import or_
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+NOT_FOUND = "Not found"
 ALPHA = 255
 MAX_BODY_BYTES = 1024
 MAX_KEYS_BODY_BYTES = 64 * 1024  # a color for each of a full keyboard's keys
@@ -441,7 +442,7 @@ class HotkeyListener:
         """On the hotkey thread: register what is wanted and drop the rest."""
         with self.lock:
             wanted = list(self.wanted)
-        for ident in list(self.registered):
+        for ident in self.registered.copy():
             self.api.unregister(ident)
         registered, refused = {}, {}
         for ident, combo in enumerate(wanted, start=1):
@@ -539,7 +540,7 @@ class FanModes:
         self.wait, self.stale = wait, stale
 
     def state(self) -> dict:
-        for attempt in range(5):  # the helper may be replacing the file just then
+        for _ in range(5):  # the helper may be replacing the file just then
             try:
                 state = json.loads(self.state_file.read_text(encoding="utf-8-sig"))
                 break
@@ -654,7 +655,7 @@ def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None 
             elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "keys":
                 self.guarded(lambda: lights.keys(unquote(parts[2])))
             else:
-                self.reply(404, {"error": "Not found"})
+                self.reply(404, {"error": NOT_FOUND})
 
         def do_PUT(self) -> None:
             parts = self.path.split("/")
@@ -679,7 +680,7 @@ def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None 
                 self.guarded(lambda: lights.set_keys(name, *parse_keys(self.read_body(MAX_KEYS_BODY_BYTES))))
             else:
                 self.close_connection = True
-                self.reply(404, {"error": "Not found"})
+                self.reply(404, {"error": NOT_FOUND})
 
         def do_POST(self) -> None:
             parts = self.path.split("/")
@@ -688,7 +689,7 @@ def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None 
                 self.guarded(lambda: hotkeys.launcher.open(unquote(parts[2])))
             else:
                 self.close_connection = True
-                self.reply(404, {"error": "Not found"})
+                self.reply(404, {"error": NOT_FOUND})
 
         def log_message(self, *args) -> None:
             pass  # scheme frames would flood the log

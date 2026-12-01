@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 
 from app.integrations.solid_color import SolidColors
 
+NOT_FOUND = "Not found"
 DEFAULT_PORT = 6743
 SCHEME = "icue://"
 FANS_NOT_SET_UP = "This iCUE bridge has no fan modes yet: update it and run bridge/install_fans.ps1 as admin"
@@ -126,7 +127,7 @@ class ICueAdapter:
             try:
                 await asyncio.to_thread(self._request, target.host, target.port, "PUT", f"/devices/{device}/keys", body)
             except LookupError as error:
-                if "Not found" not in str(error):
+                if NOT_FOUND not in str(error):
                     raise
                 raise LookupError(UPDATE_BRIDGE) from error
             return
@@ -150,7 +151,7 @@ class ICueAdapter:
         try:
             return await asyncio.to_thread(self._request, target.host, target.port, "GET", path)
         except LookupError as error:
-            raise LookupError(UPDATE_BRIDGE) if "Not found" in str(error) else error
+            raise LookupError(UPDATE_BRIDGE) if NOT_FOUND in str(error) else error
 
     async def devices(self, host: str, port: int = DEFAULT_PORT) -> list[dict]:
         """The devices iCUE offers, as {"device": name, "led_count": n}."""
@@ -164,7 +165,7 @@ class ICueAdapter:
         try:
             return self._request(host, port, "PUT", "/hotkeys", {"combos": combos, "open": opens or {}})
         except LookupError as error:
-            raise LookupError("This iCUE bridge has no hotkeys yet") if "Not found" in str(error) else error
+            raise LookupError("This iCUE bridge has no hotkeys yet") if NOT_FOUND in str(error) else error
 
     def hotkey_presses(self, host: str, port: int, after: int | None, wait: float) -> dict:
         """Presses after number ``after``, waiting up to ``wait`` seconds for one; no ``after`` answers at once."""
@@ -176,7 +177,7 @@ class ICueAdapter:
         try:
             return self._request(host, port, "GET", "/fans")
         except LookupError as error:
-            raise LookupError(FANS_NOT_SET_UP if "Not found" in str(error) else str(error)) from error
+            raise LookupError(FANS_NOT_SET_UP if NOT_FOUND in str(error) else str(error)) from error
 
     def set_fans(self, host: str, port: int, mode: str, speeds: dict[str, int] | None = None) -> dict:
         """Switch the PC's fans to ``mode`` (silent, standard, turbo, full speed); ``speeds`` (fan id -> percent)
@@ -185,7 +186,7 @@ class ICueAdapter:
         try:
             return self._request(host, port, "PUT", "/fans", body, timeout=12)
         except LookupError as error:
-            raise LookupError(FANS_NOT_SET_UP if "Not found" in str(error) else str(error)) from error
+            raise LookupError(FANS_NOT_SET_UP if NOT_FOUND in str(error) else str(error)) from error
 
     def apps(self, host: str, port: int) -> list[dict]:
         """The apps the bridge's PC lets a hotkey open, as {"app", "label"}."""

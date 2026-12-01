@@ -27,7 +27,7 @@ const GROUP_LABELS: Record<string, string> = {
 
 /** How bright a color reads, 0 to 1; dark keys read as off and get light labels. */
 function luminance(hex: string): number {
-  const value = parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
+  const value = Number.parseInt(hex.replace("#", "").padEnd(6, "0").slice(0, 6), 16);
   const [r, g, b] = [value >> 16, (value >> 8) & 255, value & 255].map((part) => part / 255);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }

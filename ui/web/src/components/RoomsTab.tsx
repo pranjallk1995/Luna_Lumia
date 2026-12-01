@@ -8,6 +8,7 @@ import { messageOf } from "../lib";
 import { Bulb, LightChoice, NameEditor, SectionHead, Slider, Toggle } from "./controls";
 import { Dialog } from "./Dialog";
 import { useToast } from "./Toasts";
+import { focusOnMount } from "../focus";
 
 type TabProps = { dashboard: Dashboard; settings: Settings };
 
@@ -210,7 +211,7 @@ export function CreateDialog({ kind, dashboard, settings, onClose }: TabProps & 
       <form className="lv-form" onSubmit={submit}>
         <label className="lv-field">
           {label} name
-          <input className="lv-input" placeholder={isRoom ? "Bedroom" : "Downstairs"} maxLength={settings.name_max_chars} value={name} autoFocus onChange={(event) => setName(event.target.value)} />
+          <input className="lv-input" placeholder={isRoom ? "Bedroom" : "Downstairs"} maxLength={settings.name_max_chars} value={name} ref={focusOnMount} onChange={(event) => setName(event.target.value)} />
         </label>
         <div className="lv-field">
           Lights

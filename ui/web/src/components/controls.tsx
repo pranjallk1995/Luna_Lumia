@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 
 import type { Light, Scheme, Settings } from "../api";
 import { isValidName, rgb } from "../dashboard";
+import { focusOnMount } from "../focus";
 
 type SliderProps = {
   label: string;
@@ -210,7 +211,7 @@ export function NameEditor({ name, entity, maxChars, onRename }: NameEditorProps
       <input
         className="lv-input"
         aria-label={`${entity} name`}
-        autoFocus
+        ref={focusOnMount}
         maxLength={maxChars}
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
