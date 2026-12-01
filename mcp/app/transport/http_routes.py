@@ -1,7 +1,9 @@
 """REST routes used by the Luna Lumia Streamlit dashboard."""
 
+import inspect
+
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Any
 
@@ -37,7 +39,15 @@ from app.core.models import (
 from app.services.application import LumiaService
 from app.core.config import AppConfig
 
-Handler = Callable[[Request], Awaitable[Any]]
+
+async def answer(handler, request):
+    """A route's answer: a plain handler runs on the event loop as it is, a coroutine handler is awaited."""
+    result = handler(request)
+    return await result if inspect.isawaitable(result) else result
+
+
+# A route handler: a plain function, or a coroutine function when it awaits something.
+Handler = Callable[[Request], Any]
 NO_CONTENT = 204
 
 
@@ -128,7 +138,7 @@ class LumiaHTTPRoutes:
                 if rejection is not None:
                     return rejection
             try:
-                return self.response(await handler(request), status)
+                return self.response(await answer(handler, request), status)
             except Exception as error:
                 return self.error(error)
 
@@ -143,19 +153,19 @@ class LumiaHTTPRoutes:
         """Favicon and PNG icons for MCP connector clients that fetch them by URL."""
         branding = self.branding
 
-        async def favicon(request: Request):
+        def favicon(request: Request):
             return FileResponse(
                 branding.favicon_path(), media_type="image/x-icon", headers=self.ICON_HEADERS
             )
 
-        async def icon(request: Request):
+        def icon(request: Request):
             return FileResponse(
                 branding.icon_path(request.path_params["name"]),
                 media_type="image/png",
                 headers=self.ICON_HEADERS,
             )
 
-        async def home(request: Request):
+        def home(request: Request):
             return HTMLResponse(branding.home_page(), headers=self.ICON_HEADERS)
 
         self.route("GET", "/", home)
@@ -180,10 +190,10 @@ class LumiaHTTPRoutes:
         self.route("PUT", "/api/automations/weather", self.set_weather_automation)
         self.route("PUT", "/api/automations/music", self.set_music_automation)
 
-    async def health(self, request: Request) -> dict:
+    def health(self, request: Request) -> dict:
         return {"status": "ok", "service": "luna-lumia"}
 
-    async def dashboard(self, request: Request) -> dict:
+    def dashboard(self, request: Request) -> dict:
         return self.service.dashboard()
 
     async def discover(self, request: Request) -> list[dict]:
@@ -225,7 +235,7 @@ class LumiaHTTPRoutes:
             entry = await self.payload(request, LightUpdate)
             return lights.rename(self.path_id(request), entry.name)
 
-        async def delete(request: Request):
+        def delete(request: Request):
             lights.delete(self.path_id(request))
 
         async def background(request: Request):
@@ -280,14 +290,14 @@ class LumiaHTTPRoutes:
             entry = await self.payload(request, GroupUpdate)
             return collections.rename(self.path_id(request), kind, entry.name)
 
-        async def delete(request: Request):
+        def delete(request: Request):
             collections.delete(self.path_id(request), kind)
 
         async def add_lights(request: Request):
             entry = await self.payload(request, GroupMembersUpdate)
             return collections.add_members(self.path_id(request), kind, entry.light_ids)
 
-        async def remove_light(request: Request):
+        def remove_light(request: Request):
             collections.remove_member(
                 self.path_id(request), kind, self.path_id(request, "light_id")
             )
@@ -317,7 +327,7 @@ class LumiaHTTPRoutes:
         async def create(request: Request):
             return scenes.add(await self.payload(request, SceneCreate))
 
-        async def delete(request: Request):
+        def delete(request: Request):
             scenes.delete(self.path_id(request))
 
         async def apply(request: Request):
@@ -346,7 +356,7 @@ class LumiaHTTPRoutes:
         async def create_transition(request: Request):
             return transitions.add(await self.payload(request, TransitionCreate))
 
-        async def delete_transition(request: Request):
+        def delete_transition(request: Request):
             transitions.delete(self.path_id(request))
 
         self.route("POST", "/api/transitions", create_transition, 201)
@@ -366,7 +376,7 @@ class LumiaHTTPRoutes:
         async def update(request: Request):
             return schedules.update(self.path_id(request), await self.payload(request, ScheduleCreate))
 
-        async def delete(request: Request):
+        def delete(request: Request):
             schedules.delete(self.path_id(request))
 
         async def save_location(request: Request):
@@ -384,7 +394,7 @@ class LumiaHTTPRoutes:
         def shortcuts():
             return self.service.shortcuts
 
-        async def status(request: Request):
+        def status(request: Request):
             return shortcuts().status()
 
         async def add_group(request: Request):
@@ -393,7 +403,7 @@ class LumiaHTTPRoutes:
         async def update_group(request: Request):
             return shortcuts().update_group(self.path_id(request), await self.payload(request, KeyGroupCreate))
 
-        async def delete_group(request: Request):
+        def delete_group(request: Request):
             shortcuts().delete_group(self.path_id(request))
 
         async def add_hotkey(request: Request):
@@ -402,7 +412,7 @@ class LumiaHTTPRoutes:
         async def update_hotkey(request: Request):
             return shortcuts().update_hotkey(self.path_id(request), await self.payload(request, HotkeyCreate))
 
-        async def delete_hotkey(request: Request):
+        def delete_hotkey(request: Request):
             shortcuts().delete_hotkey(self.path_id(request))
 
         async def press(request: Request):
