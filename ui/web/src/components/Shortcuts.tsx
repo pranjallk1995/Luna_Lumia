@@ -9,6 +9,7 @@ import { animate, animatedScheme, comboOf, keyLabel, leftToRight, type Led, type
 import { EffectPicker, useTicker } from "./Effects";
 import { ColorInput, Toggle } from "./controls";
 import { useToast } from "./Toasts";
+import { RestartBridge } from "./FanModes";
 import { focusOnMount } from "../focus";
 
 const PAINTED = "painted";
@@ -237,6 +238,7 @@ export function ShortcutsSection({ dashboard, painted }: { dashboard: Dashboard;
               ? `iCUE bridge on ${listening.map((bridge) => bridge.host).join(", ")} · ${registered} ${registered === 1 ? "hotkey" : "hotkeys"} registered`
               : `iCUE bridge not listening: ${data.bridges[0].error ?? "checking…"}`}
         </span>
+        {data.bridges.length > 0 && !listening.length && data.bridges[0].error && <RestartBridge />}
       </div>
       <div className="ll-shortcut-cards">
         <section className="ll-panel ll-shortcut-card" aria-labelledby="keys-title">

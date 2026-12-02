@@ -191,6 +191,8 @@ export const lumia = {
   previewScheme: (lightId: number, scheme: unknown) => post(`/api/lights/${lightId}/preview`, scheme),
   paintLeds: (lightId: number, payload: { color: string; brightness: number; keys: Record<string, string> }) =>
     put(`/api/lights/${lightId}/leds`, payload),
+  /** Restart the PC's iCUE bridge, for when iCUE stops answering it; it is back within half a minute. */
+  restartBridges: () => post(`/api/bridges/restart`, {}),
   /** Switch the PC's fans to a FanControl mode: silent, standard, turbo, or full speed. */
   setFans: (mode: FanMode, speeds?: Record<string, number>) => put(`/api/fans`, speeds ? { mode, speeds } : { mode }),
 };

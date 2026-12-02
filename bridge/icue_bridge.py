@@ -51,11 +51,13 @@ columns, or distance. Keys left out keep their color, or take ``default`` when i
 import hmac
 import json
 import logging
+import os
 import re
 import sys
 import threading
 import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import reduce
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -64,6 +66,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 NOT_FOUND = "Not found"
+# A lights request waits this long for the one before it; an iCUE call stuck this long makes the bridge restart.
+LIGHTS_WAIT_SECONDS = 5.0
+STUCK_SECONDS = 20.0
+NOT_ANSWERING = "iCUE is not answering; the bridge restarts itself shortly"
 ALPHA = 255
 MAX_BODY_BYTES = 1024
 MAX_KEYS_BODY_BYTES = 64 * 1024  # a color for each of a full keyboard's keys
@@ -152,6 +158,27 @@ class ICueLights:
         self.key_colors: dict[str, dict[int, tuple[int, int, int]]] = {}  # model -> LED id -> color, for per-key patterns
         # iCUE can list no devices for a moment after a session opens.
         self.takeover_attempts, self.takeover_delay_seconds = 30, 1.0
+        self.busy_since: float | None = None  # when the request holding the lock took it
+
+    @contextmanager
+    def held(self, wait: float = LIGHTS_WAIT_SECONDS):
+        """The lights lock, or ICueUnavailable after ``wait`` seconds when a stuck iCUE call holds it.
+
+        Without the limit every request behind a stuck call waits for ever, and the bridge fills with threads.
+        """
+        if not self.lock.acquire(timeout=wait):
+            raise ICueUnavailable(NOT_ANSWERING)
+        self.busy_since = time.monotonic()
+        try:
+            yield
+        finally:
+            self.busy_since = None
+            self.lock.release()
+
+    def stuck(self, limit: float = STUCK_SECONDS) -> bool:
+        """Whether an iCUE call has held the lock for longer than ``limit`` seconds."""
+        since = self.busy_since
+        return since is not None and time.monotonic() - since > limit
 
     def start(self) -> None:
         error = self.sdk.connect(self.on_state_changed)
@@ -165,7 +192,7 @@ class ICueLights:
         threading.Thread(target=self.sync, args=(connected,), daemon=True).start()
 
     def sync(self, connected: bool) -> None:
-        with self.lock:
+        with self.held():
             self.connected = connected
             self.devices, self.controlled = {}, set()
         if connected:
@@ -174,7 +201,7 @@ class ICueLights:
     def _take_over(self) -> None:
         """Retake control after a session opens and show what Lumia last set, even with no scheme playing."""
         for _ in range(self.takeover_attempts):
-            with self.lock:
+            with self.held():
                 if not self.connected:
                     return
                 try:
@@ -249,7 +276,7 @@ class ICueLights:
 
     def keys(self, name: str) -> list[dict]:
         """Every LED of a device by name, with its position in iCUE's layout units."""
-        with self.lock:
+        with self.held():
             self._device(name)
             return [{"key": led["key"], "x": led["x"], "y": led["y"]} for led in self.layouts[name]]
 
@@ -260,7 +287,7 @@ class ICueLights:
         returned as ``unknown`` rather than refused, so one pattern can serve keyboards
         with and without a keypad or media keys.
         """
-        with self.lock:
+        with self.held():
             self._device(name)
             by_name = {led["key"].casefold(): led["id"] for led in self.layouts[name]}
             current = dict(self.key_colors.get(name) or {})
@@ -278,12 +305,12 @@ class ICueLights:
             return {"ok": True, "painted": len(current), "unknown": unknown}
 
     def list(self) -> list[dict]:
-        with self.lock:
+        with self.held():
             self._ready()
             return [{"device": name, "led_count": len(item[1])} for name, item in self.devices.items()]
 
     def set_color(self, name: str, rgb: tuple[int, int, int]) -> None:
-        with self.lock:
+        with self.held():
             self._ready()
             if name not in self.devices:
                 self._load_devices()  # plugged in after the bridge connected
@@ -606,6 +633,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
     token: str
     hotkeys: HotkeyListener
     fans: FanModes
+    quit = staticmethod(os._exit)  # leaves at once, even with a thread stuck in iCUE
 
     protocol_version = "HTTP/1.1"
 
@@ -690,12 +718,21 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parts = self.path.split("/")
-        if len(parts) == 4 and parts[1] == "apps" and parts[3] == "open":
+        if self.path == "/restart":
+            self.read_body()
+            self.guarded(self.restart)
+        elif len(parts) == 4 and parts[1] == "apps" and parts[3] == "open":
             self.read_body()
             self.guarded(lambda: self.hotkeys.launcher.open(unquote(parts[2])))
         else:
             self.close_connection = True
             self.reply(404, {"error": NOT_FOUND})
+
+    def restart(self) -> dict:
+        """Exit just after answering; the keeper starts the bridge again within half a minute."""
+        log.warning("Restarting, as Lumia asked")
+        threading.Timer(0.5, self.quit, args=(0,)).start()
+        return {"restarting": True}
 
     def log_message(self, *args) -> None:
         pass  # scheme frames would flood the log
@@ -707,6 +744,17 @@ def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None 
         "lights": lights, "token": token,
         "hotkeys": hotkeys or HotkeyListener(), "fans": fans or FanModes(Path(__file__).resolve().parent),
     })
+
+
+def watch(lights: ICueLights, quit=os._exit, interval: float = 5.0, rounds: int | None = None) -> None:
+    """Exit when an iCUE call is stuck, so the keeper starts a fresh bridge with a fresh iCUE session."""
+    while rounds is None or rounds > 0:
+        time.sleep(interval)
+        if lights.stuck():
+            log.error("An iCUE call has been stuck for over %s seconds; restarting", STUCK_SECONDS)
+            quit(3)
+        if rounds is not None:
+            rounds -= 1
 
 
 def main() -> None:
@@ -732,6 +780,7 @@ def main() -> None:
         raise SystemExit(1) from error
     lights.start()
     hotkeys.start()
+    threading.Thread(target=watch, args=(lights,), daemon=True).start()
     log.info("Listening on %s:%s for %s", config.bind, config.port, ", ".join(config.device_types))
     server.serve_forever()
 

@@ -1,4 +1,5 @@
-import { AlertTriangle, Fan, Feather, Gauge, Wind, Zap } from "lucide-react";
+import { AlertTriangle, Fan, Feather, Gauge, RotateCw, Wind, Zap } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { lumia, useAct, useFans, type FanMode } from "../api";
@@ -41,7 +42,34 @@ export function FanModes({ compact = false }: { compact?: boolean }) {
         );
       })}
       {problem && <span className="ll-pc-fans-problem" title={problem} role="note" aria-label={problem}><AlertTriangle size={14} aria-hidden="true" /></span>}
+      {problem && bridgeTrouble(problem) && <RestartBridge compact />}
     </div>
+  );
+}
+
+/** Whether an error means the PC's iCUE bridge is not answering (rather than, say, no fan control). */
+export const bridgeTrouble = (error: string) => /iCUE bridge|iCUE is not answering|timed out/i.test(error);
+
+/** Restarts the PC's iCUE bridge with a fresh iCUE session; the keeper on the PC starts it again within half a minute. */
+export function RestartBridge({ compact = false }: { compact?: boolean }) {
+  const act = useAct();
+  const client = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const restart = async () => {
+    setBusy(true);
+    if (await act(() => lumia.restartBridges(), "Could not reach the bridge to restart it. Restart the PC's Lumia keeper, or sign out and in.")) {
+      await new Promise((done) => setTimeout(done, 35_000));
+      await client.invalidateQueries();
+    }
+    setBusy(false);
+  };
+  const label = busy ? "Restarting the bridge…" : "Restart bridge";
+  return (
+    <button className="lv-button ll-small-button ll-restart-bridge" type="button" disabled={busy} onClick={restart}
+      title="Restart the iCUE bridge on the PC; lights, hotkeys and fans pause for about half a minute" aria-label={compact ? label : undefined}>
+      <RotateCw size={14} className={busy ? "ll-spin" : undefined} aria-hidden="true" />
+      {!compact && label}
+    </button>
   );
 }
 

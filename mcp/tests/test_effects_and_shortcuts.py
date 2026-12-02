@@ -6,6 +6,7 @@ import unittest
 
 from pydantic import ValidationError
 
+from app.core import tenancy
 from app.core.models import HotkeyCreate, KeyGroupCreate, SceneCreate, normalize_hotkey
 from app.services.playback import Motion, SceneEngine, Step, expand_groups
 from app.services.shortcuts import ShortcutService
@@ -310,6 +311,14 @@ class FanModeTests(unittest.TestCase):
             self.service.set_fan_speed(50, ["Fan #9"])
         with self.assertRaisesRegex(ValueError, "silent, standard, turbo, full speed"):
             self.service.set_fan_mode("warp")
+
+    def test_the_owner_restarts_the_bridge_and_no_one_else_can(self):
+        self.icue.restart = lambda host, port: self.icue.sent.append(("restart", host, port)) or {"restarting": True}
+        with tenancy.acting_as(tenancy.OWNER):
+            self.assertEqual(self.service.restart_bridges(), [{"host": "192.168.1.5", "port": 6743, "restarting": True}])
+        self.assertEqual(self.icue.sent, [("restart", "192.168.1.5", 6743)])
+        with tenancy.acting_as("ab12"), self.assertRaises(PermissionError):
+            self.service.restart_bridges()
 
     def test_a_pc_without_fan_control_says_why(self):
         def missing(host, port):

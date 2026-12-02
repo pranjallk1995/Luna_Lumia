@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from icue_bridge import WM_APP, WM_HOTKEY, AppLauncher, HotkeyListener, parse_combo
-from icue_bridge import BridgeConfig, BridgeServer, ICueLights, ICueUnavailable, led_name, make_handler, parse_keys, parse_rgb
+from icue_bridge import BridgeConfig, BridgeServer, ICueLights, ICueUnavailable, led_name, make_handler, parse_keys, parse_rgb, watch
 
 TOKEN = "t" * 32
 
@@ -168,6 +168,39 @@ class LightsTests(unittest.TestCase):
         self.assertEqual(self.sdk.painted["id-k"][0], Color(100, 1, 2, 3, 255))
 
 
+class StuckTests(unittest.TestCase):
+    """An iCUE call that never returns must not hang every later request, and makes the bridge restart."""
+
+    def setUp(self):
+        self.lights = ICueLights(FakeSdk(), FAKE_TYPES)
+        self.lights.sync(True)
+
+    def test_a_request_behind_a_stuck_call_gives_up(self):
+        self.lights.lock.acquire()
+        try:
+            with self.assertRaisesRegex(ICueUnavailable, "not answering"):
+                with self.lights.held(wait=0.05):
+                    pass
+        finally:
+            self.lights.lock.release()
+        self.lights.list()  # free again, it answers
+
+    def test_only_a_call_held_past_the_limit_is_stuck(self):
+        self.assertFalse(self.lights.stuck())
+        with self.lights.held():
+            self.assertFalse(self.lights.stuck(limit=60))
+            self.assertTrue(self.lights.stuck(limit=-1))
+        self.assertFalse(self.lights.stuck(limit=-1))
+
+    def test_the_watchdog_exits_only_when_stuck(self):
+        quits = []
+        watch(self.lights, quits.append, interval=0, rounds=2)
+        self.assertEqual(quits, [])
+        self.lights.busy_since = 0.0  # held since long ago
+        watch(self.lights, quits.append, interval=0, rounds=1)
+        self.assertEqual(quits, [3])
+
+
 class ConfigTests(unittest.TestCase):
     def load(self, text):
         with tempfile.TemporaryDirectory() as folder:
@@ -233,6 +266,18 @@ class HttpTests(unittest.TestCase):
                 return response.status, json.load(response)
         except urllib.error.HTTPError as error:
             return error.code, json.load(error)
+
+    def test_restart_answers_then_exits_and_needs_the_token(self):
+        quits = []
+        handler = self.server.RequestHandlerClass
+        handler.quit = staticmethod(quits.append)
+        self.assertEqual(self.call("POST", "/restart", {}, token="x" * 32)[0], 401)
+        self.assertEqual(self.call("POST", "/restart", {}), (200, {"restarting": True}))
+        for _ in range(40):
+            if quits:
+                break
+            threading.Event().wait(0.05)
+        self.assertEqual(quits, [0])
 
     def test_wrong_token_is_refused_and_changes_nothing(self):
         status, _ = self.call("PUT", "/devices/K70/color", {"rgb": [1, 2, 3]}, token="x" * 32)

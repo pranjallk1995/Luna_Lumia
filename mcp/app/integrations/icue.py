@@ -105,6 +105,9 @@ class ICueAdapter:
                 raise LookupError(message) from error
             raise ConnectionError(f"iCUE bridge on {host}: {message}") from error
         except OSError as error:  # URLError included: the bridge or PC is down
+            if TimeoutError in (type(error), type(getattr(error, "reason", None))):
+                # Up, but stuck: Restart bridge (or the bridge's own watchdog) gives it a fresh start.
+                raise ConnectionError(f"iCUE bridge on {host} did not answer in time: use Restart bridge") from error
             raise ConnectionError(f"iCUE bridge on {host} is unreachable: {error}") from error
 
     async def apply(
@@ -187,6 +190,10 @@ class ICueAdapter:
             return self._request(host, port, "PUT", "/fans", body, timeout=12)
         except LookupError as error:
             raise LookupError(FANS_NOT_SET_UP if NOT_FOUND in str(error) else str(error)) from error
+
+    def restart(self, host: str, port: int) -> dict:
+        """Ask the bridge to restart itself with a fresh iCUE session; the keeper on the PC starts it again."""
+        return self._request(host, port, "POST", "/restart", {})
 
     def apps(self, host: str, port: int) -> list[dict]:
         """The apps the bridge's PC lets a hotkey open, as {"app", "label"}."""
