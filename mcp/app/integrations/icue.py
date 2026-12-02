@@ -195,6 +195,10 @@ class ICueAdapter:
         """Ask the bridge to restart itself with a fresh iCUE session; the keeper on the PC starts it again."""
         return self._request(host, port, "POST", "/restart", {})
 
+    def restart_openrgb(self, host: str, port: int) -> dict:
+        """Ask the bridge to end OpenRGB on its PC; the keeper there starts it again with its SDK server."""
+        return self._request(host, port, "POST", "/openrgb/restart", {})
+
     def apps(self, host: str, port: int) -> list[dict]:
         """The apps the bridge's PC lets a hotkey open, as {"app", "label"}."""
         return self._request(host, port, "GET", "/apps")

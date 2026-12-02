@@ -424,6 +424,9 @@ class LumiaHTTPRoutes:
         async def restart_bridges(request: Request):
             return {"pcs": await asyncio.to_thread(shortcuts().restart_bridges)}
 
+        async def restart_openrgb(request: Request):
+            return {"pcs": await asyncio.to_thread(shortcuts().restart_openrgb)}
+
         async def set_fans(request: Request):
             body = await request.json()
             if not isinstance(body, dict):
@@ -436,6 +439,7 @@ class LumiaHTTPRoutes:
 
         self.route("GET", "/api/fans", fans)
         self.route("POST", "/api/bridges/restart", restart_bridges)
+        self.route("POST", "/api/openrgb/restart", restart_openrgb)
         self.route("PUT", "/api/fans", set_fans)
         self.route("GET", "/api/shortcuts", status)
         self.route("POST", "/api/key-groups", add_group, 201)

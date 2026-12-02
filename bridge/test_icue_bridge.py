@@ -13,7 +13,7 @@ from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from icue_bridge import WM_APP, WM_HOTKEY, AppLauncher, HotkeyListener, parse_combo
-from icue_bridge import BridgeConfig, BridgeServer, ICueLights, ICueUnavailable, led_name, make_handler, parse_keys, parse_rgb, watch
+from icue_bridge import BridgeConfig, BridgeServer, ICueLights, ICueUnavailable, led_name, make_handler, parse_keys, parse_rgb, watch, OpenRgbProcess
 
 TOKEN = "t" * 32
 
@@ -201,6 +201,19 @@ class StuckTests(unittest.TestCase):
         self.assertEqual(quits, [3])
 
 
+class OpenRgbTests(unittest.TestCase):
+    def test_restart_ends_openrgb_for_the_keeper_to_start_again(self):
+        calls = []
+        process = OpenRgbProcess(lambda command, **options: calls.append(command) or types.SimpleNamespace(returncode=0))
+        self.assertEqual(process.restart(), {"restarting": True})
+        self.assertEqual(calls, [["taskkill", "/IM", "OpenRGB.exe", "/F"]])
+
+    def test_openrgb_not_running_is_a_lookup_error(self):
+        process = OpenRgbProcess(lambda command, **options: types.SimpleNamespace(returncode=128))
+        with self.assertRaisesRegex(LookupError, "not running"):
+            process.restart()
+
+
 class ConfigTests(unittest.TestCase):
     def load(self, text):
         with tempfile.TemporaryDirectory() as folder:
@@ -278,6 +291,15 @@ class HttpTests(unittest.TestCase):
                 break
             threading.Event().wait(0.05)
         self.assertEqual(quits, [0])
+
+    def test_openrgb_restart_needs_the_token(self):
+        ended = []
+        self.server.RequestHandlerClass.openrgb = OpenRgbProcess(
+            lambda command, **options: ended.append(command) or types.SimpleNamespace(returncode=0))
+        self.assertEqual(self.call("POST", "/openrgb/restart", {}, token="x" * 32)[0], 401)
+        self.assertEqual(ended, [])
+        self.assertEqual(self.call("POST", "/openrgb/restart", {}), (200, {"restarting": True}))
+        self.assertEqual(len(ended), 1)
 
     def test_wrong_token_is_refused_and_changes_nothing(self):
         status, _ = self.call("PUT", "/devices/K70/color", {"rgb": [1, 2, 3]}, token="x" * 32)

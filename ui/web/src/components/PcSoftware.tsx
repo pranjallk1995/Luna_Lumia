@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { lumia, useFans, type Dashboard, type FanPc, type PcSource } from "../api";
 import { isPcLight } from "../pc";
-import { RestartBridge } from "./FanModes";
+import { RestartButton } from "./FanModes";
 
 const DOWNLOADS = {
   icue: "https://www.corsair.com/us/en/s/downloads",
@@ -54,7 +54,7 @@ function fanDetail(pc: FanPc | undefined): [State, string] {
   return ["ok", `${pc.fans?.length ?? 0} fans${pc.mode ? ` · ${pc.mode}` : ""}`];
 }
 
-/** One PC's programs; ``hasBridge`` (a PC light or fan mode goes through its iCUE bridge) offers Restart bridge. */
+/** One PC's programs; ``hasBridge`` (a PC light or fan mode goes through its iCUE bridge) offers Restart bridge and Restart OpenRGB, which goes through the bridge. */
 function PcRow({ host, fans, fansLoading, hasBridge }: { host: string; fans?: FanPc; fansLoading: boolean; hasBridge: boolean }) {
   // The same check as Add lights: OpenRGB's server and the iCUE bridge, each with the devices it offers.
   const scan = useQuery({ queryKey: ["pc-software", host], queryFn: () => lumia.discoverPc(host), staleTime: 60_000, retry: 0 });
@@ -68,8 +68,9 @@ function PcRow({ host, fans, fansLoading, hasBridge }: { host: string; fans?: Fa
     <div className="ll-software-row">
       <span className="ll-now-label ll-software-host">PC {host}</span>
       <Program name="iCUE" state={state(scan.data?.icue)} detail={failed || sourceDetail(scan.data?.icue, count("icue"), "device")} download={DOWNLOADS.icue}
-        action={hasBridge ? <RestartBridge /> : undefined} />
-      <Program name="OpenRGB" state={state(scan.data?.openrgb)} detail={failed || sourceDetail(scan.data?.openrgb, count("openrgb"), "device")} download={DOWNLOADS.openrgb} />
+        action={hasBridge ? <RestartButton program="bridge" /> : undefined} />
+      <Program name="OpenRGB" state={state(scan.data?.openrgb)} detail={failed || sourceDetail(scan.data?.openrgb, count("openrgb"), "device")} download={DOWNLOADS.openrgb}
+        action={hasBridge ? <RestartButton program="openrgb" /> : undefined} />
       <Program name="FanControl" state={fanState} detail={fanText} download={DOWNLOADS.fancontrol} />
     </div>
   );

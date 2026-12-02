@@ -50,28 +50,47 @@ export function FanModes({ compact = false }: { compact?: boolean }) {
 /** Whether an error means the PC's iCUE bridge is not answering (rather than, say, no fan control). */
 export const bridgeTrouble = (error: string) => /iCUE bridge|iCUE is not answering|timed out/i.test(error);
 
-/** Restarts the PC's iCUE bridge with a fresh iCUE session; the keeper on the PC starts it again within half a minute. */
-export function RestartBridge({ compact = false }: { compact?: boolean }) {
+type Restartable = { label: string; busyLabel: string; title: string; failed: string; restart: () => Promise<unknown> };
+
+const RESTARTS: Record<"bridge" | "openrgb", Restartable> = {
+  bridge: {
+    label: "Restart bridge", busyLabel: "Restarting the bridge…", restart: () => lumia.restartBridges(),
+    title: "Restart the iCUE bridge on the PC; lights, hotkeys and fans pause for about half a minute",
+    failed: "Could not reach the bridge to restart it. Restart the PC's Lumia keeper, or sign out and in.",
+  },
+  openrgb: {
+    label: "Restart OpenRGB", busyLabel: "Restarting OpenRGB…", restart: () => lumia.restartOpenRgb(),
+    title: "Restart OpenRGB on the PC; its lights pause for about half a minute",
+    failed: "Could not restart OpenRGB: the PC's iCUE bridge did not answer.",
+  },
+};
+
+/** Restarts a program on the PC (the iCUE bridge, or OpenRGB through it); the keeper starts it again within half a minute. */
+export function RestartButton({ program = "bridge", compact = false }: { program?: keyof typeof RESTARTS; compact?: boolean }) {
   const act = useAct();
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const restart = async () => {
+  const { label, busyLabel, title, failed, restart } = RESTARTS[program];
+  const run = async () => {
     setBusy(true);
-    if (await act(() => lumia.restartBridges(), "Could not reach the bridge to restart it. Restart the PC's Lumia keeper, or sign out and in.")) {
+    if (await act(restart, failed)) {
       await new Promise((done) => setTimeout(done, 35_000));
       await client.invalidateQueries();
     }
     setBusy(false);
   };
-  const label = busy ? "Restarting the bridge…" : "Restart bridge";
+  const text = busy ? busyLabel : label;
   return (
-    <button className="lv-button ll-small-button ll-restart-bridge" type="button" disabled={busy} onClick={restart}
-      title="Restart the iCUE bridge on the PC; lights, hotkeys and fans pause for about half a minute" aria-label={compact ? label : undefined}>
+    <button className="lv-button ll-small-button ll-restart-bridge" type="button" disabled={busy} onClick={run}
+      title={title} aria-label={compact ? text : undefined}>
       <RotateCw size={14} className={busy ? "ll-spin" : undefined} aria-hidden="true" />
-      {!compact && label}
+      {!compact && text}
     </button>
   );
 }
+
+/** The iCUE bridge's Restart button. */
+export const RestartBridge = ({ compact = false }: { compact?: boolean }) => <RestartButton program="bridge" compact={compact} />;
 
 /** Each motherboard fan's speed in the current mode, and all of them at once; a change becomes that mode's preset. */
 export function FanSpeeds() {

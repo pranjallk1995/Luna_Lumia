@@ -193,6 +193,8 @@ export const lumia = {
     put(`/api/lights/${lightId}/leds`, payload),
   /** Restart the PC's iCUE bridge, for when iCUE stops answering it; it is back within half a minute. */
   restartBridges: () => post(`/api/bridges/restart`, {}),
+  /** Restart OpenRGB on the PC (through its iCUE bridge), for when it stops answering; back within half a minute. */
+  restartOpenRgb: () => post(`/api/openrgb/restart`, {}),
   /** Switch the PC's fans to a FanControl mode: silent, standard, turbo, or full speed. */
   setFans: (mode: FanMode, speeds?: Record<string, number>) => put(`/api/fans`, speeds ? { mode, speeds } : { mode }),
 };

@@ -24,6 +24,7 @@ from app.data.repositories import HotkeyRepository, KeyGroupRepository, Row
 
 HOTKEY_NOT_FOUND = "Hotkey not found"
 RESTARTING_BRIDGES = "Restarting the PC's iCUE bridge"
+RESTARTING_OPENRGB = "Restarting OpenRGB on the PC"
 LOG = logging.getLogger("uvicorn.error")
 UPDATE_BRIDGE = "This PC's iCUE bridge has no hotkeys yet: update it with bridge/install.ps1"
 
@@ -122,6 +123,12 @@ class ShortcutService:
         """Restart the iCUE bridge of every PC (or only ``host``), for when iCUE stops answering it."""
         tenancy.require_owner(RESTARTING_BRIDGES)
         return [{"host": bridge[0], "port": bridge[1], **self.icue.restart(*bridge)} for bridge in self._fan_bridges(host)]
+
+    def restart_openrgb(self, host: str | None = None) -> list[dict[str, Any]]:
+        """Restart OpenRGB on every PC with an iCUE bridge (or only ``host``), for when it stops answering."""
+        tenancy.require_owner(RESTARTING_OPENRGB)
+        return [{"host": bridge[0], "port": bridge[1], **self.icue.restart_openrgb(*bridge)}
+                for bridge in self._fan_bridges(host)]
 
     def set_fan_mode(self, mode: str, host: str | None = None, speeds: dict[str, int] | None = None) -> list[dict[str, Any]]:
         """Switch the fans of every PC with a bridge (or only ``host``) to a mode; ``speeds`` (fan id -> percent)

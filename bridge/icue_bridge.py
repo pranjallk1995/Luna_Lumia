@@ -53,6 +53,7 @@ import json
 import logging
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
@@ -626,6 +627,26 @@ class FanModes:
         raise ICueUnavailable("The fan helper did not answer")
 
 
+class OpenRgbProcess:
+    """Restarts OpenRGB on this PC: ends it, and the keeper starts it again with its SDK server.
+
+    For an OpenRGB that hangs while its server still listens, which the keeper alone would not notice.
+    """
+
+    NOT_RUNNING = "OpenRGB is not running on this PC; the keeper starts it within half a minute if it is set up"
+
+    def __init__(self, run=subprocess.run) -> None:
+        self.run = run
+
+    def restart(self) -> dict:
+        ended = self.run(["taskkill", "/IM", "OpenRGB.exe", "/F"], capture_output=True, text=True,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if ended.returncode != 0:
+            raise LookupError(self.NOT_RUNNING)
+        log.warning("Ended OpenRGB, as Lumia asked; the keeper starts it again")
+        return {"restarting": True}
+
+
 class BridgeHandler(BaseHTTPRequestHandler):
     """The bridge's HTTP API; make_handler gives it the lights, token, hotkeys, and fans it serves."""
 
@@ -633,6 +654,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
     token: str
     hotkeys: HotkeyListener
     fans: FanModes
+    openrgb: OpenRgbProcess
     quit = staticmethod(os._exit)  # leaves at once, even with a thread stuck in iCUE
 
     protocol_version = "HTTP/1.1"
@@ -721,6 +743,9 @@ class BridgeHandler(BaseHTTPRequestHandler):
         if self.path == "/restart":
             self.read_body()
             self.guarded(self.restart)
+        elif self.path == "/openrgb/restart":
+            self.read_body()
+            self.guarded(self.openrgb.restart)
         elif len(parts) == 4 and parts[1] == "apps" and parts[3] == "open":
             self.read_body()
             self.guarded(lambda: self.hotkeys.launcher.open(unquote(parts[2])))
@@ -739,10 +764,11 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
 
 def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None = None,
-                 fans: FanModes | None = None):
+                 fans: FanModes | None = None, openrgb: OpenRgbProcess | None = None):
     return type("Handler", (BridgeHandler,), {
         "lights": lights, "token": token,
         "hotkeys": hotkeys or HotkeyListener(), "fans": fans or FanModes(Path(__file__).resolve().parent),
+        "openrgb": openrgb or OpenRgbProcess(),
     })
 
 

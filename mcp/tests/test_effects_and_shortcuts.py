@@ -320,6 +320,14 @@ class FanModeTests(unittest.TestCase):
         with tenancy.acting_as("ab12"), self.assertRaises(PermissionError):
             self.service.restart_bridges()
 
+    def test_the_owner_restarts_openrgb_through_the_bridge(self):
+        self.icue.restart_openrgb = lambda host, port: self.icue.sent.append(("openrgb", host)) or {"restarting": True}
+        with tenancy.acting_as(tenancy.OWNER):
+            self.assertTrue(self.service.restart_openrgb()[0]["restarting"])
+        self.assertEqual(self.icue.sent, [("openrgb", "192.168.1.5")])
+        with tenancy.acting_as("ab12"), self.assertRaises(PermissionError):
+            self.service.restart_openrgb()
+
     def test_a_pc_without_fan_control_says_why(self):
         def missing(host, port):
             raise LookupError("This iCUE bridge has no fan modes yet")
