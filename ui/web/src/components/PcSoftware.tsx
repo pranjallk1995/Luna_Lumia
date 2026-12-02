@@ -1,9 +1,11 @@
 /** What each PC runs for Lumia: iCUE (through the bridge), OpenRGB, and FanControl, detected or not, with where to get them. */
 
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
 import { lumia, useFans, type Dashboard, type FanPc, type PcSource } from "../api";
 import { isPcLight } from "../pc";
+import { RestartBridge } from "./FanModes";
 
 const DOWNLOADS = {
   icue: "https://www.corsair.com/us/en/s/downloads",
@@ -15,7 +17,7 @@ const SETUP = "https://github.com/pranjallk1995/Luna_Lumia/wiki/PC-RGB-Lights#so
 
 type State = "ok" | "missing" | "checking";
 
-function Program({ name, state, detail, download }: { name: string; state: State; detail: string; download: string }) {
+function Program({ name, state, detail, download, action }: { name: string; state: State; detail: string; download: string; action?: ReactNode }) {
   const word = state === "ok" ? "Detected" : state === "checking" ? "Checking…" : "Not found";
   return (
     <div className={`ll-software ll-software-${state}`}>
@@ -27,6 +29,7 @@ function Program({ name, state, detail, download }: { name: string; state: State
           {detail ? ` · ${detail}` : ""}
         </span>
       </span>
+      {action}
       {state === "missing" && (
         <a className="ll-link-button" href={download} target="_blank" rel="noreferrer">
           Download
@@ -51,7 +54,8 @@ function fanDetail(pc: FanPc | undefined): [State, string] {
   return ["ok", `${pc.fans?.length ?? 0} fans${pc.mode ? ` · ${pc.mode}` : ""}`];
 }
 
-function PcRow({ host, fans, fansLoading }: { host: string; fans?: FanPc; fansLoading: boolean }) {
+/** One PC's programs; ``hasBridge`` (a PC light or fan mode goes through its iCUE bridge) offers Restart bridge. */
+function PcRow({ host, fans, fansLoading, hasBridge }: { host: string; fans?: FanPc; fansLoading: boolean; hasBridge: boolean }) {
   // The same check as Add lights: OpenRGB's server and the iCUE bridge, each with the devices it offers.
   const scan = useQuery({ queryKey: ["pc-software", host], queryFn: () => lumia.discoverPc(host), staleTime: 60_000, retry: 0 });
   const devices = scan.data?.devices ?? [];
@@ -63,7 +67,8 @@ function PcRow({ host, fans, fansLoading }: { host: string; fans?: FanPc; fansLo
   return (
     <div className="ll-software-row">
       <span className="ll-now-label ll-software-host">PC {host}</span>
-      <Program name="iCUE" state={state(scan.data?.icue)} detail={failed || sourceDetail(scan.data?.icue, count("icue"), "device")} download={DOWNLOADS.icue} />
+      <Program name="iCUE" state={state(scan.data?.icue)} detail={failed || sourceDetail(scan.data?.icue, count("icue"), "device")} download={DOWNLOADS.icue}
+        action={hasBridge ? <RestartBridge /> : undefined} />
       <Program name="OpenRGB" state={state(scan.data?.openrgb)} detail={failed || sourceDetail(scan.data?.openrgb, count("openrgb"), "device")} download={DOWNLOADS.openrgb} />
       <Program name="FanControl" state={fanState} detail={fanText} download={DOWNLOADS.fancontrol} />
     </div>
@@ -74,6 +79,8 @@ export function PcSoftware({ dashboard }: { dashboard: Dashboard }) {
   const fans = useFans();
   const hosts = [...new Set([...dashboard.lights.filter(isPcLight).map((light) => light.ip_address), ...(fans.data?.pcs ?? []).map((pc) => pc.host)])];
   if (!hosts.length) return null;
+  // The PCs whose lights or fans go through an iCUE bridge, the ones Restart bridge reaches.
+  const bridgeHosts = new Set([...dashboard.lights.filter((light) => light.protocol === "icue").map((light) => light.ip_address), ...(fans.data?.pcs ?? []).map((pc) => pc.host)]);
   return (
     <section className="ll-software-panel" aria-label="Software on the PC">
       <div className="ll-software-head">
@@ -83,7 +90,8 @@ export function PcSoftware({ dashboard }: { dashboard: Dashboard }) {
         </a>
       </div>
       {hosts.map((host) => (
-        <PcRow host={host} fans={fans.data?.pcs.find((pc) => pc.host === host)} fansLoading={fans.isLoading} key={host} />
+        <PcRow host={host} fans={fans.data?.pcs.find((pc) => pc.host === host)} fansLoading={fans.isLoading} key={host}
+          hasBridge={bridgeHosts.has(host)} />
       ))}
     </section>
   );
