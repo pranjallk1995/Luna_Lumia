@@ -2354,6 +2354,8 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-software .ll-now-text strong { font-size: 0.86rem; font-weight: 600; }
 .ll-software .ll-link-button { flex: none; margin-left: auto; }
 .ll-software .ll-restart-bridge { flex: none; margin-left: auto; white-space: nowrap; }
+.ll-software .ll-find-pc { flex: none; margin-left: auto; white-space: nowrap; }
+.ll-software-silent { grid-column: 2 / -1; }
 .ll-software-dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #6b6b6b; }
 .ll-software-ok .ll-software-dot { background: #4ade80; }
 .ll-software-missing { border-color: rgba(251, 113, 133, 0.4); }
@@ -2361,4 +2363,5 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-software-checking .ll-software-dot { animation: lv-pulse 1s ease-in-out infinite; }
 @media (max-width: 700px) {
   .ll-software-row { grid-template-columns: minmax(0, 1fr); }
+  .ll-software-silent { grid-column: auto; }
 }

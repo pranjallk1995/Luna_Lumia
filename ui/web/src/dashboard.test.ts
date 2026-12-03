@@ -30,6 +30,7 @@ import {
   isValidName,
   mostCommon,
   movedSummary,
+  pcFoundSummary,
   scheduleAnchor,
   scheduleClock,
   scheduleDays,
@@ -208,6 +209,14 @@ describe("finding moved lights", () => {
   it("says so when nothing moved", () => {
     expect(movedSummary(house, ["M1", "M9", "M7"].map((mac) => ({ ip_address: "192.168.1.9", mac_address: mac, suggested_name: mac })), null))
       .toBe("No light had moved.");
+  });
+
+  it("says where Find PC found the PC, or that it did not", () => {
+    const none = { scanned: ["192.168.1.0/24"], moved: [], blocked: [], unchanged: [], ambiguous: [], not_found: [] };
+    const moved = [{ id: 328, name: "Keyboard", from: "192.168.1.12", to: "192.168.1.14" }];
+    expect(pcFoundSummary({ ...none, moved })).toBe("Found the PC at 192.168.1.14: Keyboard moved there.");
+    expect(pcFoundSummary({ ...none, not_found: ["Keyboard"] })).toContain("Keyboard not found on 192.168.1.0/24: is the PC on");
+    expect(pcFoundSummary({ ...none, unchanged: ["Keyboard"] })).toBe("Keyboard answered at the saved address.");
   });
 });
 

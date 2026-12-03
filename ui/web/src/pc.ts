@@ -1,6 +1,6 @@
 /** The PC tab: keyboard keys and case LEDs, each painted its own color. */
 
-import type { Effect, EffectType, Light, Scheme } from "./api";
+import type { Effect, EffectType, Light, PcDiscovery, Scheme } from "./api";
 
 /** One key of a keyboard, or one LED of a case part, with its place on the device. */
 export type Led = { key: string; x: number; y: number };
@@ -12,6 +12,13 @@ export type LightLeds = { light_id: number; name: string; keys: Led[]; groups: R
 export type Pattern = { background: string; brightness: number; keys: Record<string, string> };
 
 export const isPcLight = (light: Light) => light.protocol === "icue" || light.protocol === "openrgb";
+
+/**
+ * Whether nothing on the PC answered: neither OpenRGB nor the iCUE bridge, so it moved or is off.
+ * A bridge that replied with an error ("iCUE bridge on <ip>: …") is up, so that PC is where Lumia thinks.
+ */
+export const pcSilent = (found: Pick<PcDiscovery, "icue" | "openrgb"> | undefined) =>
+  !!found && !found.icue.available && !found.openrgb.available && !/^iCUE bridge on \S+: /.test(found.icue.error ?? "");
 
 /** A keyboard draws as keys by position; a mouse or a case part as a row of its LEDs. */
 export const isKeyboard = (leds: Led[]) => leds.some((led) => led.y > 0) && leds.length > 20;

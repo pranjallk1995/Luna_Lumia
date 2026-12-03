@@ -292,6 +292,21 @@ export function movedSummary(dashboard: Dashboard, bulbs: Discovered[], pcs: Mov
   return parts.join(" ");
 }
 
+/** What Find PC did, in a sentence or two; PCs only, unlike ``movedSummary``. */
+export function pcFoundSummary(pcs: MovedPcLights): string {
+  const parts: string[] = [];
+  if (pcs.moved.length) {
+    const hosts = [...new Set(pcs.moved.map((light) => light.to))];
+    parts.push(`Found the PC at ${hosts.join(", ")}: ${pcs.moved.map((light) => light.name).join(", ")} moved there.`);
+  }
+  if (pcs.unchanged.length) parts.push(`${pcs.unchanged.join(", ")} answered at the saved address.`);
+  if (pcs.not_found.length)
+    parts.push(`${pcs.not_found.join(", ")} not found on ${pcs.scanned.join(", ")}: is the PC on, with OpenRGB's server and the iCUE bridge running?`);
+  if (pcs.ambiguous.length) parts.push(`${pcs.ambiguous.map((item) => item.name).join(", ")} answered on several PCs, so they stayed put.`);
+  if (pcs.blocked.length) parts.push(`${pcs.blocked.join(", ")} could not move: another light already has that address and device.`);
+  return parts.join(" ") || "No PC lights to look for.";
+}
+
 // Home
 
 /** A room tile, or a light in no room, on the Home tab; ``key`` is its target key. */

@@ -1,11 +1,15 @@
 /** What each PC runs for Lumia: iCUE (through the bridge), OpenRGB, and FanControl, detected or not, with where to get them. */
 
-import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Radar } from "lucide-react";
+import { useState, type ReactNode } from "react";
 
 import { lumia, useFans, type Dashboard, type FanPc, type PcSource } from "../api";
-import { isPcLight } from "../pc";
+import { pcFoundSummary } from "../dashboard";
+import { messageOf } from "../lib";
+import { isPcLight, pcSilent } from "../pc";
 import { RestartButton } from "./FanModes";
+import { useToast } from "./Toasts";
 
 const DOWNLOADS = {
   icue: "https://www.corsair.com/us/en/s/downloads",
@@ -54,15 +58,59 @@ function fanDetail(pc: FanPc | undefined): [State, string] {
   return ["ok", `${pc.fans?.length ?? 0} fans${pc.mode ? ` · ${pc.mode}` : ""}`];
 }
 
-/** One PC's programs; ``hasBridge`` (a PC light or fan mode goes through its iCUE bridge) offers Restart bridge and Restart OpenRGB, which goes through the bridge. */
+/** Looks for the PC on the network by the devices it offers, and moves its lights to its new address. */
+function FindPc() {
+  const client = useQueryClient();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const find = async () => {
+    setBusy(true);
+    try {
+      toast(pcFoundSummary(await lumia.findMovedPcLights()));
+    } catch (failure) {
+      toast(`Looking for the PC failed: ${messageOf(failure, "please try again.")}`);
+    }
+    // The lights, fans, keys and this panel all read the PC's address.
+    await client.invalidateQueries();
+    setBusy(false);
+  };
+  return (
+    <button className="lv-button ll-small-button ll-find-pc" type="button" disabled={busy} onClick={find}
+      title="Look for the PC at a new address on your network">
+      <Radar size={14} className={busy ? "ll-spin" : undefined} aria-hidden="true" />
+      {busy ? "Looking…" : "Find PC"}
+    </button>
+  );
+}
+
+/** One PC's programs, or one card when nothing on it answers; ``hasBridge`` (a PC light or fan mode goes through its iCUE bridge) offers Restart bridge and Restart OpenRGB, which goes through the bridge. */
 function PcRow({ host, fans, fansLoading, hasBridge }: { host: string; fans?: FanPc; fansLoading: boolean; hasBridge: boolean }) {
   // The same check as Add lights: OpenRGB's server and the iCUE bridge, each with the devices it offers.
-  const scan = useQuery({ queryKey: ["pc-software", host], queryFn: () => lumia.discoverPc(host), staleTime: 60_000, retry: 0 });
+  const scan = useQuery({ queryKey: ["pc-software", host], queryFn: () => lumia.discoverPc(host), staleTime: 60_000, retry: 0,
+    // While the PC is silent, keep checking, so turning it on is noticed.
+    refetchInterval: (query) => (pcSilent(query.state.data) ? 15_000 : false) });
   const devices = scan.data?.devices ?? [];
   const count = (protocol: string) => devices.filter((device) => device.protocol === protocol).length;
   const state = (source?: PcSource): State => (scan.isLoading ? "checking" : source?.available ? "ok" : "missing");
   const [fanState, fanText] = fansLoading ? (["checking", ""] as [State, string]) : fanDetail(fans);
   const failed = scan.error ? "the PC did not answer" : "";
+
+  if (pcSilent(scan.data)) {
+    const why = [scan.data?.icue.error, scan.data?.openrgb.error].filter(Boolean).join("\n");
+    return (
+      <div className="ll-software-row">
+        <span className="ll-now-label ll-software-host">PC {host}</span>
+        <div className="ll-software ll-software-missing ll-software-silent" role="status">
+          <span className="ll-software-dot" aria-hidden="true" />
+          <span className="ll-now-text" title={why}>
+            <strong>PC moved or is off</strong>
+            <span className="ll-now-label">iCUE, OpenRGB and FanControl do not answer at {host}</span>
+          </span>
+          <FindPc />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="ll-software-row">

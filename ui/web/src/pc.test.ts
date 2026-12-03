@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isKeyboard, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, schemeFromPattern, shown, viewBox, type Pattern } from "./pc";
+import { isKeyboard, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, pcSilent, rainbow, schemeFromPattern, shown, viewBox, type Pattern } from "./pc";
 import type { Scheme } from "./api";
 
 const blank: Pattern = { background: "#000000", brightness: 80, keys: {} };
@@ -10,6 +10,17 @@ const strip = Array.from({ length: 8 }, (_, n) => ({ key: `LED ${n + 1}`, x: n +
 describe("PC tab", () => {
   it("labels keys as they are printed", () => {
     expect([keyLabel("Escape"), keyLabel("Keypad7"), keyLabel("UpArrow"), keyLabel("W"), keyLabel("LED 12")]).toEqual(["Esc", "7", "↑", "W", "12"]);
+  });
+
+  it("calls a PC silent only when nothing on it answered", () => {
+    const down = (error: string) => ({ available: false, error });
+    const up = { available: true, error: null };
+    const refused = down("[Errno 111] Connection refused");
+    const unreachable = down("iCUE bridge on 192.168.1.12 is unreachable: <urlopen error>");
+    expect(pcSilent({ icue: unreachable, openrgb: refused })).toBe(true);
+    expect(pcSilent({ icue: unreachable, openrgb: up })).toBe(false);
+    expect(pcSilent({ icue: down("iCUE bridge on 192.168.1.12: iCUE is not answering"), openrgb: refused })).toBe(false);
+    expect(pcSilent(undefined)).toBe(false);
   });
 
   it("tells a keyboard from a strip and frames them", () => {
