@@ -38,6 +38,8 @@ class AppConfig:
     # ("" token = no tagging).
     visia_api_url: str = "http://luna-visia-mcp:8000"
     visia_companion_token: str = ""
+    # Luna Sentia's image model, which draws pictures for lights, rooms, and groups ("" = drawing off).
+    imagegen_url: str = "http://luna-sentia-imagegen:8000"
     # Shared with the iCUE bridges on PCs, for Corsair devices: one token for any PC,
     # and per-PC tokens, which win ("" and empty = no iCUE lights).
     icue_token: str = ""
@@ -77,6 +79,7 @@ class AppConfig:
             vibia_api_token=os.getenv("LUNAVIBIA_API_TOKEN", "").strip(),
             visia_api_url=os.getenv("LUNAVISIA_API_URL", cls.visia_api_url).strip().rstrip("/"),
             visia_companion_token=os.getenv("LUNAVISIA_COMPANION_TOKEN", "").strip(),
+            imagegen_url=os.getenv("SENTIA_IMAGEGEN_URL", cls.imagegen_url).strip().rstrip("/"),
             icue_token=os.getenv("LUNALUMIA_ICUE_TOKEN", "").strip(),
             icue_host_tokens=cls.parse_host_tokens(os.getenv("LUNALUMIA_ICUE_TOKENS", "")),
             mcp_public_url=mcp_public_url,

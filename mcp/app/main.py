@@ -2,6 +2,7 @@
 
 from app.transport.branding import ServerBranding
 from app.core import tenancy
+from app.integrations.local_images import LocalDrawings, LocalImageModel
 from app.integrations.visia import VisiaImageTagger
 from app.core.config import AppConfig
 from app.data.database import Database
@@ -113,6 +114,7 @@ class LunaLumiaApplication:
         images = BackgroundImageService(
             RoomImageRepository(self.database), lights, collections,
             VisiaImageTagger(self.config.visia_api_url, self.config.visia_companion_token),
+            LocalDrawings(LocalImageModel(self.config.imagegen_url)),
         )
         control = LightControlService(lights, self.adapter, self.scenes)
         transitions = TransitionService(TransitionRepository(self.database))

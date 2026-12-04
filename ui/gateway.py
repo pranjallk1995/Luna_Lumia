@@ -35,6 +35,9 @@ PROXIED_ROUTES = tuple(
         ("PUT", rf"/api/lights/{ID}(/background)?"),
         ("DELETE", rf"/api/lights/{ID}"),
         ("POST", rf"/api/(lights|rooms|groups)/{ID}/background-image"),
+        # Pictures drawn by Luna Sentia's image model: whether it can, start one, and follow it.
+        ("GET", r"/api/drawings(/[0-9a-f]{32})?"),
+        ("POST", rf"/api/(lights|rooms|groups)/{ID}/drawing"),
         ("GET", rf"/api/lights/{ID}/leds"),
         ("PUT", rf"/api/lights/{ID}/leds"),
         ("POST", rf"/api/lights/{ID}/preview"),

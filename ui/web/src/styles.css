@@ -2365,3 +2365,7 @@ li.ll-schedule-paused { opacity: 0.65; }
   .ll-software-row { grid-template-columns: minmax(0, 1fr); }
   .ll-software-silent { grid-column: auto; }
 }
+
+/* "Add image": Upload a picture, or have Luna's image model draw it. */
+.ll-draw-form { padding-top: 0.75rem; border-top: 1px solid var(--lv-border); }
+.ll-draw-note { margin: 0; color: var(--lv-muted); font-size: var(--luna-text-small); }

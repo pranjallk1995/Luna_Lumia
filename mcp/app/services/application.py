@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import logging
 import re
 from ipaddress import IPv4Address
@@ -13,6 +14,7 @@ from typing import TYPE_CHECKING, Any
 from zoneinfo import ZoneInfo
 
 from app.core import tenancy
+from app.integrations import image_style
 from app.integrations.devices import WizDiscovery, WizLightAdapter
 from app.integrations import icue as icue_integration
 from app.integrations.icue import KEY_GROUPS, ICueAdapter
@@ -60,6 +62,7 @@ GROUP_NOT_FOUND = "Room/group not found"
 LIGHT_NOT_FOUND = "Light not found"
 
 if TYPE_CHECKING:
+    from app.integrations.local_images import LocalDrawings
     from app.integrations.visia import VisiaImageTagger
     from app.services.music import MusicService
 
@@ -239,11 +242,13 @@ class BackgroundImageService:
         lights: LightRepository,
         collections: CollectionRepository,
         tagger: VisiaImageTagger | None = None,
+        drawings: LocalDrawings | None = None,
     ) -> None:
         self.room_images = room_images
         self.lights = lights
         self.collections = collections
         self.tagger = tagger
+        self.drawings = drawings
 
     def tagged(self, row: Row | None, image_url: str | None) -> Row | None:
         """Tag ``image_url`` "luna lumia" in Visia, noting the outcome on ``row``."""
@@ -311,15 +316,61 @@ class BackgroundImageService:
             raise ValueError("Luna Visia is not set up for Lumia.")
         if not isinstance(content_base64, str) or not content_base64:
             raise ValueError("Send the picture as content_base64.")
-        item = self.lights.get(item_id) if kind == "light" else self.collections.get(item_id)
-        if not item or (kind != "light" and item.get("kind") != kind):
-            raise NotFoundError(LIGHT_NOT_FOUND if kind == "light" else GROUP_NOT_FOUND)
-        name = item["name"]
+        name = self._item(kind, item_id)["name"]
         stem = re.sub(r"[^0-9A-Za-z]+", "_", f"{name} {kind}").strip("_").lower() or kind
         image = self.tagger.store(stem, [kind, name.casefold()], content_base64)
         if kind == "light":
             return self.set_light_image(item_id, image["public_url"])
         return self.apply_collection_image(item_id, image["public_url"])
+
+    def _item(self, kind: str, item_id: int) -> Row:
+        """The light, room, or group a picture is for."""
+        if kind not in ("light", "room", "group"):
+            raise ValueError('kind must be "light", "room", or "group".')
+        item = self.lights.get(item_id) if kind == "light" else self.collections.get(item_id)
+        if not item or (kind != "light" and item.get("kind") != kind):
+            raise NotFoundError(LIGHT_NOT_FOUND if kind == "light" else GROUP_NOT_FOUND)
+        return item
+
+    # Cards show pictures in 3:2, as image_style asks.
+    DRAWING_ASPECT = 1.5
+
+    def drawing_availability(self) -> dict[str, Any]:
+        """Whether Luna Sentia's image model can draw a picture now, and if not, why."""
+        if not self.drawings:
+            return {"available": False, "reason": "Luna Sentia's image model is turned off for Lumia."}
+        return self.drawings.availability()
+
+    @staticmethod
+    def drawing_prompt(kind: str, item: Row, details: str = "") -> str:
+        """The prompt for a light's (the device itself) or a room's or group's picture, in Lumia's look."""
+        details = " ".join((details or "").split())
+        if kind == "light":
+            subject = details or item.get("device") or f"a smart light, {item['name']}"
+            return image_style.prompt("device", subject)
+        return image_style.prompt("room", details or f"a {item['name'].casefold()}")
+
+    def draw_image(self, kind: str, item_id: int, details: str = "") -> dict[str, Any]:
+        """Have Luna Sentia's image model draw the picture of a light, room, or group in the background; once
+        drawn it is stored in Luna Visia and shown on the card, as a picture from the page is."""
+        if not self.drawings:
+            raise ValueError("Luna Sentia's image model is turned off for Lumia.")
+        if not self.tagger:
+            raise ValueError("Luna Visia is not set up for Lumia.")
+        prompt = self.drawing_prompt(kind, self._item(kind, item_id), details)
+
+        def keep(picture: bytes) -> dict[str, Any]:
+            row = self.store_image(kind, item_id, base64.b64encode(picture).decode())
+            return {"kind": kind, "id": item_id, "image_url": row.get("background_image_url")}
+
+        return self.drawings.start(f"{kind}:{item_id}", prompt, keep, self.DRAWING_ASPECT)
+
+    def drawing(self, drawing_id: str) -> dict[str, Any]:
+        """How a drawing of the person asking is going."""
+        found = self.drawings.get(drawing_id) if self.drawings else None
+        if found is None:
+            raise NotFoundError("Drawing not found")
+        return found
 
     def set_light_image(self, light_id: int, image_url: str | None) -> Row:
         light = self.lights.update_image(light_id, image_url)

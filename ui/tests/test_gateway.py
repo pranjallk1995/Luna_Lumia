@@ -98,6 +98,15 @@ class ProxyTests(GatewayTestCase):
         self.assertEqual(self.client.post("/api/control/light", json=picture).status_code, 413)
         self.assertEqual(self.client.get("/auth/session").json()["settings"]["picture_size"], list(UIConfig.PICTURE_SIZE))
 
+    def test_drawings_are_forwarded(self):
+        self.sign_in()
+        self.assertEqual(self.client.get("/api/drawings").status_code, 200)
+        self.assertEqual(self.client.get(f"/api/drawings/{'a' * 32}").status_code, 200)
+        for path in ("/api/lights/1/drawing", "/api/rooms/7/drawing", "/api/groups/3/drawing"):
+            self.assertEqual(self.client.post(path, json={"details": "a lamp"}).status_code, 200, path)
+            self.assertEqual(self.backend_requests[-1].url.path, path)
+        self.assertEqual(self.client.get("/api/drawings/not-an-id").status_code, 404)
+
     def test_routes_the_ui_does_not_use_are_not_forwarded(self):
         self.sign_in()
         for method, path in (

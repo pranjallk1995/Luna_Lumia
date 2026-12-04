@@ -151,6 +151,14 @@ export type Target = { type: string; id: number | null };
 
 const KEY = ["dashboard"];
 
+/** Whether Luna Sentia's image model can draw a picture now, and if not, why. */
+export type DrawingAvailability = { available: boolean; reason: string };
+/** A picture being drawn in the background: queued, reading, drawing, storing, done, or failed. */
+export type Drawing = { id: string; subject: string; status: string; error: string; seconds: number };
+
+export const useDrawingAvailability = (enabled: boolean) =>
+  useQuery({ queryKey: ["drawing-availability"], queryFn: () => request<DrawingAvailability>("/api/drawings"), enabled, staleTime: 30_000 });
+
 export function useDashboard() {
   // Lights also change from schedules and assistants, and a playing scheme changes them constantly.
   return useQuery({
@@ -184,6 +192,9 @@ export const lumia = {
   /** Store a picture in Luna Visia and show it on a light, room, or group. */
   storePicture: (kind: "light" | "room" | "group", id: number, dataUrl: string) =>
     post(`/api/${kind}s/${id}/background-image`, { content_base64: dataUrl.slice(dataUrl.indexOf(",") + 1) }),
+  /** Have Luna Sentia's image model draw a light's, room's, or group's picture; it is stored and shown once drawn. */
+  drawPicture: (kind: "light" | "room" | "group", id: number, details: string) => post<Drawing>(`/api/${kind}s/${id}/drawing`, { details }),
+  drawing: (id: string) => request<Drawing>(`/api/drawings/${id}`),
   addLights: (kind: string, id: number, lightIds: number[]) => post(`/api/${kind}s/${id}/lights`, { light_ids: lightIds }),
   removeLight: (kind: string, id: number, lightId: number) => remove(`/api/${kind}s/${id}/lights/${lightId}`),
   /** Show a pattern on a PC light now: each named key or LED its own color, the rest the background. */

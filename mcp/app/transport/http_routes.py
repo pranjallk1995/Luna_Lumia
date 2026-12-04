@@ -186,6 +186,7 @@ class LumiaHTTPRoutes:
         self._register_schedules()
         self._register_shortcuts()
         self.route("PUT", "/api/room-image", self.update_room_image)
+        self._register_drawings()
         self.route("POST", "/api/control/{target_type}", self.control)
         self.route("PUT", "/api/automations/weather", self.set_weather_automation)
         self.route("PUT", "/api/automations/music", self.set_music_automation)
@@ -320,6 +321,29 @@ class LumiaHTTPRoutes:
             )
 
         self.route("POST", f"{base}/{{item_id}}/background-image", store_image)
+
+    def _register_drawings(self) -> None:
+        """Pictures of lights, rooms, and groups drawn by Luna Sentia's image model, in the background."""
+        images = self.service.images
+
+        async def availability(request: Request):
+            return await anyio.to_thread.run_sync(images.drawing_availability)
+
+        def drawer(kind: str):
+            async def draw(request: Request):
+                body = await request.json()
+                details = str((body or {}).get("details") or "")
+                return await anyio.to_thread.run_sync(images.draw_image, kind, self.path_id(request), details)
+
+            return draw
+
+        def drawing(request: Request):
+            return images.drawing(request.path_params["drawing_id"])
+
+        self.route("GET", "/api/drawings", availability)
+        for kind in ("light", "room", "group"):
+            self.route("POST", f"/api/{kind}s/{{item_id}}/drawing", drawer(kind), 202)
+        self.route("GET", "/api/drawings/{drawing_id}", drawing)
 
     def _register_scenes(self) -> None:
         scenes = self.service.scenes

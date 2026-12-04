@@ -272,6 +272,24 @@ class LumiaMCPTools:
             entry = LightImageUpdate(image_url=image_url)
             return images.apply_collection_image(group_id, entry.image_url, room_name)
 
+        @server.tool()
+        async def draw_image(kind: str, item_id: int, details: str = ""):
+            """Have Luna's own image model (on this machine's GPU) draw the picture of a light, room, or group
+            (kind "light", "room", or "group"; item_id is its id).
+
+            For an assistant that cannot make images. The picture is drawn in Lumia's look (a light shows the
+            device itself; a room or group its room), stored in Luna Visia, and shown on the card. details is
+            what it shows, e.g. "a white smart LED bulb" or "a living room with a grey sofa"; without it the
+            light's device or the room's name is used. Drawing takes one to four minutes in the background:
+            this returns at once with a drawing id; follow it with get_image_drawing until it is done or failed.
+            """
+            return await asyncio.to_thread(images.draw_image, kind, item_id, details)
+
+        @server.tool()
+        def get_image_drawing(drawing_id: str):
+            """How a picture draw_image started is going: queued, reading, drawing, storing, done, or failed."""
+            return images.drawing(drawing_id)
+
     def _register_scheme_tools(self) -> None:
         server, scenes, transitions = self.server, self.service.scenes, self.service.transitions
 
