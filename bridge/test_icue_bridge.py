@@ -486,6 +486,7 @@ class HotkeyTests(unittest.TestCase):
         with self.assertRaises(LookupError):
             launcher.open("cmd /c del")
         self.assertIn({"app": "sticky-notes", "label": "Sticky Notes"}, launcher.list())
+        self.assertIn({"app": "steam", "label": "Steam"}, launcher.list())
 
     def test_apps_in_the_settings_file_are_checked(self):
         with tempfile.TemporaryDirectory() as folder:

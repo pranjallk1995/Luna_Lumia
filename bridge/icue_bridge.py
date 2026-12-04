@@ -354,6 +354,7 @@ APPS: dict[str, dict] = {
     "notepad": {"label": "Notepad", "run": "notepad.exe"},
     "task-manager": {"label": "Task Manager", "run": "taskmgr.exe"},
     "settings": {"label": "Settings", "run": "ms-settings:"},
+    "steam": {"label": "Steam", "run": "%ProgramFiles(x86)%\\Steam\\steam.exe", "fallback": "steam://open/main"},
 }
 
 
