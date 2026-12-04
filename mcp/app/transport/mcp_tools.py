@@ -5,6 +5,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from app.integrations import image_style
 from app.core.models import (
     LightCreate,
     GroupCreate,
@@ -235,6 +236,16 @@ class LumiaMCPTools:
             """Add or update the image URL used for a Lumia room type."""
             entry = RoomImageUpdate(room_key=room_key, image_url=image_url)
             return images.update_room_image(entry.room_key, entry.image_url)
+
+        @server.tool()
+        def get_image_prompt(kind: image_style.PictureKind, subject: str):
+            """The prompt to generate a picture of a device or room with, so it looks like Lumia's others.
+
+            subject is what it shows, e.g. "a smart LED bulb" or "a kitchen with an island". Use the prompt as it is,
+            store the picture with Luna Visia's upload_image, then set its public_url with set_light_background_image
+            (devices show the device itself, not its room) or set_room_background_image.
+            """
+            return {"prompt": image_style.prompt(kind, subject)}
 
         @server.tool()
         def set_light_background_image(
