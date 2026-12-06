@@ -2058,7 +2058,8 @@ li.ll-schedule-paused { opacity: 0.65; }
 @media (hover: none) { .ll-card-play-icon { opacity: 1; } }
 .ll-scheme-card-name { display: flex; flex-direction: column; min-width: 0; }
 .ll-scheme-card-name strong { font-size: 0.95rem; font-weight: 650; }
-.ll-scheme-card-actions { display: flex; align-items: center; gap: 0.35rem; }
+/* The actions line up with the scheme's name, not between its two lines. */
+.ll-scheme-card-actions { display: flex; flex: none; align-self: flex-start; align-items: center; gap: 0.1rem; margin-top: -0.2rem; }
 .ll-playing-on { color: var(--ll-lit); font-size: var(--luna-text-small); }
 .ll-auto-card { display: grid; gap: 0.7rem; padding: 1rem; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-surface); }
 .ll-auto-card-head { display: flex; align-items: center; gap: 0.7rem; }
