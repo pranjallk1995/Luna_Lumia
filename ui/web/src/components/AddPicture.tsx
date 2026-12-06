@@ -115,7 +115,7 @@ export function AddPicture({ kind, id, name, settings, own, className }: Props) 
       {choosing &&
         createPortal(
           // Clicks in the dialog stay out of the card it belongs to.
-          <div onClick={(event) => event.stopPropagation()}>
+          <div role="presentation" onClick={(event) => event.stopPropagation()}>
             <Dialog title={`A picture of ${name}`} onClose={() => setChoosing(false)}>
               <div className="lv-form">
                 <button className="lv-button" type="button" ref={focusOnMount}
