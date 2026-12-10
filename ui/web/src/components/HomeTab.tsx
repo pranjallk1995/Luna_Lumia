@@ -102,7 +102,7 @@ function NowBar({ dashboard }: { dashboard: Dashboard }) {
         </span>
       </div>
 
-      <div className="ll-now-cell">
+      <div className="ll-now-cell ll-now-playing">
         {first ? (
           <span className="ll-now-swatch" aria-hidden="true">
             {first.scheme &&
@@ -115,7 +115,10 @@ function NowBar({ dashboard }: { dashboard: Dashboard }) {
         )}
         <span className="ll-now-text">
           <span className="ll-now-label">Playing</span>
-          <strong>{first ? (first.scheme?.name ?? "A scheme") + (playing.length > 1 ? ` + ${playing.length - 1} more` : "") : "Nothing"}</strong>
+          <strong className="ll-now-title">
+            <span className="ll-truncate">{first ? (first.scheme?.name ?? "A scheme") : "Nothing"}</span>
+            {playing.length > 1 && <span className="ll-now-more">+ {playing.length - 1} more</span>}
+          </strong>
           <span className="ll-now-label ll-truncate">
             {first ? `${first.places.join(", ")} · ${plural(first.lights, "light")}` : "Lights hold their colors"}
           </span>

@@ -1889,8 +1889,14 @@ a {
 }
 
 /* Home: the Now bar, room tiles that glow in their lights' colors, and one panel for the selection */
-.ll-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1px; margin-bottom: 1.25rem; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-border); }
-.ll-now-cell { display: flex; align-items: center; gap: 0.75rem; min-width: 0; padding: 0.8rem 0.95rem; background: #171717; }
+/* A wrapping row: a cell that wraps stretches across its row, so the strip never shows an empty slot */
+.ll-now { display: flex; flex-wrap: wrap; gap: 1px; margin-bottom: 1.25rem; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-border); }
+.ll-now-cell { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 14rem; min-width: 0; padding: 0.8rem 0.95rem; background: #171717; }
+.ll-now-playing { flex-basis: 19rem; }
+.ll-now-next, .ll-now-autos { flex-basis: 17rem; }
+.ll-now-fans { flex-basis: 22rem; }
+.ll-now-title { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; }
+.ll-now-more { flex: none; color: var(--lv-muted); font-size: var(--luna-text-small); font-weight: 500; }
 .ll-now-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 .ll-now-text strong { font-size: 0.98rem; font-weight: 650; }
 .ll-now-label { color: var(--lv-muted); font-size: var(--luna-text-small); }
@@ -1967,7 +1973,7 @@ a {
 
 /* Phones: the panel is a sheet along the bottom; its header opens the rest */
 @media (max-width: 700px) {
-  .ll-now { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ll-now { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ll-now-cell { flex-wrap: wrap; gap: 0.5rem; padding: 0.7rem; }
   .ll-now-cell .ll-now-icon, .ll-now-swatch { display: none; }
   .ll-now-cell .ll-power { width: 2.4rem; height: 2.4rem; }
