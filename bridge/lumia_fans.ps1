@@ -29,7 +29,8 @@ $Defaults = @{ "silent" = 35; "standard" = 55; "turbo" = 80; "full speed" = 100 
 $Floor = 25  # no fan is ever set below this, so none stops (the CPU fan is one of them)
 
 function Write-Log($text) {
-    Add-Content -Path $Log -Value "$(Get-Date -Format s) $text" -Encoding UTF8
+    # A log that cannot be written (open in an editor, say) never stops the helper.
+    try { Add-Content -Path $Log -Value "$(Get-Date -Format s) $text" -Encoding UTF8 } catch { }
 }
 
 function Read-Json($path) {
@@ -39,7 +40,16 @@ function Read-Json($path) {
 function Write-Json($path, $value) {
     $temporary = "$path.tmp"
     [IO.File]::WriteAllText($temporary, ($value | ConvertTo-Json -Depth 12 -Compress), $Utf8NoBom)
-    Move-Item -Path $temporary -Destination $path -Force
+    # The bridge may be reading the file just then, and Windows refuses to replace an open file: try again shortly.
+    foreach ($try in 1..10) {
+        try {
+            Move-Item -Path $temporary -Destination $path -Force
+            return
+        } catch {
+            if ($try -eq 10) { throw }
+            Start-Sleep -Milliseconds 50
+        }
+    }
 }
 
 function Get-Fans {
@@ -149,32 +159,47 @@ function Step-Unlocking {
     }
 }
 
+# One helper at a time. A helper that was killed (the keeper stops a stuck one) leaves the mutex abandoned:
+# the next one then owns it, and .NET says so with an exception.
 $single = New-Object Threading.Mutex($false, "Global\LunaLumiaFans")
-if (-not $single.WaitOne(0)) { exit 0 }  # one helper at a time
+try { $owned = $single.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
+if (-not $owned) { exit 0 }
+# A turn that fails is logged and the loop goes on, so one bad moment never stops the fans' helper; the same
+# message is logged once until it changes, so a lasting problem does not fill the log every 300 ms.
+$lastProblem = $null
+function Write-Problem($text) {
+    if ($text -ne $script:lastProblem) { Write-Log $text }
+    $script:lastProblem = $text
+}
 try {
     $lastId = $null
-    Save-State $lastId $null
+    try { Save-State $lastId $null } catch { Write-Log "First heartbeat failed, the loop tries again: $($_.Exception.Message)" }
     $saved = Get-Date
     Write-Log "Started; fan mode is $(Get-Mode)"
     Start-Unlocking
     while ($true) {
-        Step-Unlocking
-        if (Test-Path $Request) {
-            $ask = $null
-            try { $ask = Read-Json $Request } catch { }
-            Remove-Item $Request -ErrorAction SilentlyContinue
-            if ($ask) {
-                $lastId = [string]$ask.id
-                $problem = $null
-                try { $problem = Set-Mode ([string]$ask.mode).ToLower() $ask.speeds } catch { $problem = $_.Exception.Message }
-                if ($problem) { Write-Log $problem } else { Write-Log "Fan mode set to $($ask.mode)" }
-                Save-State $lastId $problem
+        try {
+            Step-Unlocking
+            if (Test-Path $Request) {
+                $ask = $null
+                try { $ask = Read-Json $Request } catch { }
+                Remove-Item $Request -ErrorAction SilentlyContinue
+                if ($ask) {
+                    $lastId = [string]$ask.id
+                    $problem = $null
+                    try { $problem = Set-Mode ([string]$ask.mode).ToLower() $ask.speeds } catch { $problem = $_.Exception.Message }
+                    if ($problem) { Write-Log $problem } else { Write-Log "Fan mode set to $($ask.mode)" }
+                    $saved = Get-Date
+                    Save-State $lastId $problem
+                }
+            } elseif (((Get-Date) - $saved).TotalSeconds -ge 15) {
+                # Keep "at" fresh (the bridge treats an old one as a stopped helper) and the fans current.
                 $saved = Get-Date
+                Save-State $lastId $null
             }
-        } elseif (((Get-Date) - $saved).TotalSeconds -ge 15) {
-            # Keep "at" fresh (the bridge treats an old one as a stopped helper) and the fans current.
-            try { Save-State $lastId $null } catch { Write-Log $_.Exception.Message }
-            $saved = Get-Date
+            $lastProblem = $null
+        } catch {
+            Write-Problem "This turn failed, trying again: $($_.Exception.Message)"
         }
         Start-Sleep -Milliseconds 300
     }
