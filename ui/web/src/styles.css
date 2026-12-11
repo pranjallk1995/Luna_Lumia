@@ -2339,7 +2339,7 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-fan-step { padding: 0.3rem 0.55rem; border: 1px solid var(--lv-border); border-radius: 0.5rem; background: none; color: inherit; font: inherit; font-size: 0.8rem; cursor: pointer; }
 .ll-fan-step:hover { background: var(--lv-control-hover); }
 .ll-fan-step.ll-fan-step-on, .ll-fan-step.ll-fan-step-on:hover { border-color: #ececec; background: #ececec; color: #111111; font-weight: 600; }
-.ll-fan-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+.ll-fan-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
 .ll-fan-tile { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.7rem 0.8rem 0.55rem; border: 1px solid var(--lv-border); border-radius: 0.8rem; background: var(--lv-surface); }
 .ll-fan-tile-head { display: flex; align-items: center; gap: 0.55rem; }
 .ll-fan-tile-name { flex: 1 1 auto; min-width: 0; color: var(--lv-muted); font-size: 0.85rem; }
