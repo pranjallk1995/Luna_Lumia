@@ -1,7 +1,7 @@
 services:
   mcp:
     build: ./mcp
-    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.2}
+    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.3}
     working_dir: /workspace/mcp
     restart: unless-stopped
     environment:
@@ -40,7 +40,7 @@ services:
 
   ui:
     build: ./ui
-    image: ghcr.io/pranjallk1995/luna-lumia-ui:${LUNA_IMAGE_TAG:-v3.4.2}
+    image: ghcr.io/pranjallk1995/luna-lumia-ui:${LUNA_IMAGE_TAG:-v3.4.3}
     working_dir: /workspace/ui
     restart: unless-stopped
     environment:
@@ -89,7 +89,7 @@ services:
   # that is down shows unhealthy in `docker ps` without stopping the app from starting. The address is where the PC
   # was last: when it answers elsewhere on that /24 (a new DHCP lease), the check follows it. Blank: it exits.
   corsair:
-    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.2}
+    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.3}
     profiles: ["host"]
     network_mode: bridge
     extra_hosts:
@@ -109,7 +109,7 @@ services:
   # OpenRGB's SDK server on the PC with the other RGB lights, as host:port (port 6742).
   # Only a health check (watch/pc_watch.py), started and following a moved PC like corsair's. Blank: it exits.
   pc-rgb:
-    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.2}
+    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.3}
     profiles: ["host"]
     network_mode: bridge
     extra_hosts:
@@ -131,7 +131,7 @@ services:
   # Same host:port as the bridge (LUNALUMIA_FANS_WATCH, else LUNALUMIA_ICUE_WATCH) and its token. Only a health
   # check (watch/pc_watch.py), started and following a moved PC like the others (profile "host"). Blank: it exits.
   fancontrol:
-    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.2}
+    image: ghcr.io/pranjallk1995/luna-lumia-mcp:${LUNA_IMAGE_TAG:-v3.4.3}
     profiles: ["host"]
     network_mode: bridge
     extra_hosts:
