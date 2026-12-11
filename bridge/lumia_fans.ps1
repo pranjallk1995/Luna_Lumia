@@ -52,10 +52,16 @@ function Write-Json($path, $value) {
     }
 }
 
+# Fan outputs with nothing on them, hidden from Lumia and left alone ({"hidden": [id, ...]}, from
+# install_fans.ps1 -Hide). It sits beside this helper in Program Files, so only an admin can change it.
+$LayoutFile = Join-Path $PSScriptRoot "fans_layout.json"
+
 function Get-Fans {
     # The motherboard's fan outputs FanControl found; the graphics card's fans stay with its driver.
     if (-not (Test-Path $Template)) { return @() }
-    @((Read-Json $Template).FanControl.Controls | Where-Object { $_.Identifier -like "/lpc/*" } |
+    $hidden = @(if (Test-Path $LayoutFile) { (Read-Json $LayoutFile).hidden })
+    @((Read-Json $Template).FanControl.Controls |
+        Where-Object { $_.Identifier -like "/lpc/*" -and $hidden -notcontains $_.Identifier } |
         ForEach-Object { [pscustomobject][ordered]@{ id = $_.Identifier; name = $_.NickName } })
 }
 
@@ -121,7 +127,27 @@ function Set-Mode($mode, $speeds) {
     # Hands the configuration to the FanControl already running, or starts it with that configuration.
     Start-Process -FilePath $FanControl -ArgumentList "-c", "`"$name`"", "-m" -WorkingDirectory (Split-Path $FanControl)
     [IO.File]::WriteAllText($ModeFile, $mode, $Utf8NoBom)
+    $script:FanControlStarted = Get-Date
     return $null
+}
+
+# FanControl does not start itself at sign-in, and until it runs no mode reaches the fans: start it (with the
+# last mode's configuration, minimized) when the helper starts and whenever it is found closed. A start just
+# made gets a minute to show up before it is tried again.
+$FanControlStarted = [datetime]::MinValue
+function Confirm-FanControl {
+    if (Get-Process FanControl -ErrorAction SilentlyContinue) { return }
+    if (-not (Test-Path $FanControl)) { return }
+    if (((Get-Date) - $script:FanControlStarted).TotalSeconds -lt 60) { return }
+    $script:FanControlStarted = Get-Date
+    $arguments = @("-m")
+    $mode = Get-Mode
+    if ($mode -and $Modes.Contains($mode)) {
+        $name = "Lumia $($Modes[$mode]).json"
+        if (Test-Path (Join-Path $Configurations $name)) { $arguments = @("-c", "`"$name`"", "-m") }
+    }
+    Start-Process -FilePath $FanControl -ArgumentList $arguments -WorkingDirectory (Split-Path $FanControl)
+    Write-Log "FanControl was not running, so it was started ($($arguments -join ' '))"
 }
 
 # On an NCT6701D board the fan chip's I/O space is locked again every few seconds, which blocks FanControl
@@ -177,6 +203,7 @@ try {
     $saved = Get-Date
     Write-Log "Started; fan mode is $(Get-Mode)"
     Start-Unlocking
+    try { Confirm-FanControl } catch { Write-Log "Could not start FanControl: $($_.Exception.Message)" }
     while ($true) {
         try {
             Step-Unlocking
@@ -195,6 +222,7 @@ try {
             } elseif (((Get-Date) - $saved).TotalSeconds -ge 15) {
                 # Keep "at" fresh (the bridge treats an old one as a stopped helper) and the fans current.
                 $saved = Get-Date
+                Confirm-FanControl
                 Save-State $lastId $null
             }
             $lastProblem = $null
