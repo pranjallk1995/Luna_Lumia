@@ -10,7 +10,7 @@ local network, and keyboards, mice and case lights through OpenRGB and Corsair i
 weather and your music can all drive them.
 
 <p align="center">
-  <a href="docs/assets/luna-lumia-showcase.mp4"><img src="docs/assets/luna-lumia-showcase.webp" alt="Changing a room's lights on Luna Lumia's Home tab, browsing schemes and schedules, painting the PC keyboard, the devices, then setting a scheme from a chat assistant" width="900"></a>
+  <a href="docs/assets/luna-lumia-showcase.mp4"><img src="docs/assets/luna-lumia-showcase.webp" alt="Changing a room's lights on Luna Lumia's Home tab, browsing schemes and schedules, painting the PC keyboard, then the devices" width="900"></a>
 </p>
 
 <p align="center"><em>A room's lights from the Home tab, schemes, schedules, painting the keyboard key by key, then an
