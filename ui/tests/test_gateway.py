@@ -92,7 +92,8 @@ class ProxyTests(GatewayTestCase):
     def test_pictures_may_be_larger_and_wait_for_visia(self):
         self.sign_in()
         picture = {"content_base64": "A" * (2 * 1024 * 1024)}
-        for path in ("/api/lights/1/background-image", "/api/rooms/7/background-image", "/api/groups/3/background-image"):
+        for path in ("/api/lights/1/background-image", "/api/rooms/7/background-image", "/api/groups/3/background-image",
+                     "/api/scenes/4/wallpaper-image"):
             self.assertEqual(self.client.post(path, json=picture).status_code, 200, path)
             self.assertEqual(self.backend_requests[-1].extensions["timeout"]["read"], UIConfig.PICTURE_TIMEOUT_SECONDS)
         self.assertEqual(self.client.post("/api/control/light", json=picture).status_code, 413)
@@ -142,6 +143,7 @@ class ProxyTests(GatewayTestCase):
             ("POST", "/api/rooms/2/lights"),
             ("DELETE", "/api/groups/2/lights/3"),
             ("POST", "/api/scenes/4/apply"),
+            ("PUT", "/api/scenes/4/wallpaper"),
             ("POST", "/api/scenes/stop"),
             ("PUT", "/api/transitions/5"),
             ("DELETE", "/api/schedules/6"),

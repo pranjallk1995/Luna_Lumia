@@ -43,7 +43,7 @@ class VisiaImageTagger:
             return None
         return match["image_id"].lower()
 
-    def tag(self, image_url: str | None) -> str | None:
+    def tag(self, image_url: str | None, extra_tags: tuple[str, ...] = ()) -> str | None:
         """Tag the Visia image ``image_url`` names: "tagged", an error message, or None if not Visia's."""
         image_id = self.image_id(image_url)
         if image_id is None:
@@ -54,7 +54,7 @@ class VisiaImageTagger:
             with httpx.Client(timeout=self.timeout, transport=self.transport) as client:
                 response = client.post(
                     f"{self.api_url}/api/companion/images/tags",
-                    json={"image_ids": [image_id], "tags": list(self.TAGS)},
+                    json={"image_ids": [image_id], "tags": [*self.TAGS, *extra_tags]},
                     headers={"Authorization": f"Bearer {self.companion_token}", tenancy.USER_HEADER: tenancy.current()},
                 )
             response.raise_for_status()

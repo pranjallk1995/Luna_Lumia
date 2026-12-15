@@ -21,9 +21,14 @@ class FakeScenes:
         self.applied = []
         self.stopped = []
         self.deleted = []
+        self.wallpapers = []
 
     def list(self):
         return [{"id": 7, "name": "Sunset"}]
+
+    def set_wallpaper(self, scheme_id, wallpaper_url):
+        self.wallpapers.append((scheme_id, wallpaper_url))
+        return {"id": scheme_id, "wallpaper_url": wallpaper_url}
 
     def playing(self):
         return {3: 7}
@@ -124,6 +129,8 @@ class SchemeMCPToolTests(unittest.TestCase):
             "apply_scheme",
             "stop_scheme",
             "delete_scheme",
+            "set_scheme_wallpaper",
+            "clear_scheme_wallpaper",
             "create_transition",
             "delete_transition",
         }
@@ -144,6 +151,23 @@ class SchemeMCPToolTests(unittest.TestCase):
         self.assertEqual(transition, {"deleted": True, "transition_id": 2})
         self.assertEqual(self.service.scenes.deleted, [7])
         self.assertEqual(self.service.transitions.deleted, [2])
+
+
+class SchemeWallpaperMCPToolTests(unittest.TestCase):
+    def setUp(self):
+        self.server = FakeServer()
+        self.service = FakeService()
+        LumiaMCPTools(self.server, self.service)
+
+    def test_wallpaper_tools_link_and_unlink(self):
+        url = "https://visia.example/api/public/images/00000000-0000-0000-0000-000000000001"
+        self.assertEqual(self.server.tools["set_scheme_wallpaper"](7, f" {url} ")["wallpaper_url"], url)
+        self.server.tools["clear_scheme_wallpaper"](7)
+        self.assertEqual(self.service.scenes.wallpapers, [(7, url), (7, None)])
+
+    def test_wallpaper_urls_must_be_http(self):
+        with self.assertRaises(ValueError):
+            self.server.tools["set_scheme_wallpaper"](7, "file:///etc/passwd")
 
 
 class ScheduleMCPToolTests(unittest.TestCase):

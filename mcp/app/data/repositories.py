@@ -303,6 +303,12 @@ class SceneRepository(Repository):
             "DELETE FROM scenes WHERE id=%s AND NOT is_preset RETURNING id", (scene_id,)
         )
 
+    def update_wallpaper(self, scene_id: int, wallpaper_url: str | None) -> Row | None:
+        """Link a wallpaper to a scheme (built-ins too: it changes how it is shown, not how it plays)."""
+        return self.fetch_one(
+            "UPDATE scenes SET wallpaper_url=%s WHERE id=%s RETURNING *", (wallpaper_url, scene_id)
+        )
+
 
 class KeyGroupRepository(Repository):
     """Shortcut keys: your own named sets of keys."""

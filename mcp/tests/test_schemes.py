@@ -4,6 +4,7 @@ import unittest
 
 from pydantic import ValidationError
 
+from app.core.errors import NotFoundError
 from app.core.models import SceneCreate, SceneStep
 from app.services.playback import ColorMath, SceneEngine, Step
 from app.services.presets import (
@@ -156,6 +157,9 @@ class FakeScenes:
     def get(self, scene_id): return self.ROWS.get(scene_id)
     def list(self): return list(self.ROWS.values())
     def delete(self, scene_id): return True
+    def update_wallpaper(self, scene_id, wallpaper_url):
+        row = self.ROWS.get(scene_id)
+        return {**row, "wallpaper_url": wallpaper_url} if row else None
     def update(self, scene_id, entry):
         row = self.ROWS.get(scene_id)
         if not row or row["is_preset"]:
@@ -235,6 +239,53 @@ class SceneServiceTests(unittest.TestCase):
     def test_built_in_schemes_cannot_be_deleted(self):
         with self.assertRaises(ValueError):
             self.service.delete(1)
+
+
+class FakeTagger:
+    def __init__(self): self.tagged, self.stored = [], []
+    def tag(self, image_url, extra_tags=()):
+        self.tagged.append((image_url, tuple(extra_tags)))
+        return "tagged" if image_url else None
+    def store(self, name, tags, content_base64):
+        self.stored.append((name, tags, content_base64))
+        return {"public_url": "https://visia.example/api/public/images/00000000-0000-0000-0000-000000000001"}
+
+
+class SchemeWallpaperTests(unittest.TestCase):
+    def setUp(self):
+        self.tagger = FakeTagger()
+        self.service = SceneService(
+            FakeScenes(), TransitionService(FakeTransitions()), FakeControl(), FakeEngine(), self.tagger
+        )
+
+    def test_a_wallpaper_is_linked_and_tagged_in_visia(self):
+        url = "https://visia.example/api/public/images/00000000-0000-0000-0000-000000000002"
+        scene = self.service.set_wallpaper(2, url)
+        self.assertEqual(scene["wallpaper_url"], url)
+        self.assertEqual(scene["visia_tag"], "tagged")
+        self.assertEqual(self.tagger.tagged, [(url, ("wallpaper", "scheme wallpaper", "pulse"))])
+
+    def test_built_in_schemes_can_have_a_wallpaper_too(self):
+        self.assertEqual(self.service.set_wallpaper(1, "https://example.com/a.jpg")["wallpaper_url"], "https://example.com/a.jpg")
+
+    def test_none_unlinks_and_bad_urls_are_refused(self):
+        self.assertIsNone(self.service.set_wallpaper(2, None)["wallpaper_url"])
+        with self.assertRaises(ValueError):
+            self.service.set_wallpaper(2, "ftp://example.com/a.jpg")
+        with self.assertRaises(NotFoundError):
+            self.service.set_wallpaper(99, "https://example.com/a.jpg")
+
+    def test_a_wallpaper_from_the_page_is_stored_in_visia_and_linked(self):
+        scene = self.service.store_wallpaper(2, "aGVsbG8=")
+        self.assertEqual(self.tagger.stored, [("pulse_wallpaper", ["wallpaper", "scheme wallpaper", "pulse"], "aGVsbG8=")])
+        self.assertTrue(scene["wallpaper_url"].endswith("000000000001"))
+
+    def test_storing_needs_visia_and_a_picture(self):
+        with self.assertRaises(ValueError):
+            self.service.store_wallpaper(2, "")
+        bare = SceneService(FakeScenes(), TransitionService(FakeTransitions()), FakeControl(), FakeEngine())
+        with self.assertRaises(ValueError):
+            bare.store_wallpaper(2, "aGVsbG8=")
 
 
 class PresetTests(unittest.TestCase):

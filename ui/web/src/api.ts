@@ -99,6 +99,8 @@ export type Scheme = {
   effects?: EffectType[];
   weather_slots?: string[];
   music_moods?: string[];
+  /** The wallpaper the scheme goes with, a Luna Visia picture. */
+  wallpaper_url?: string | null;
 };
 
 export type Transition = { id: number; name: string; duration_ms: number; curve: string; is_preset: boolean };
@@ -180,6 +182,11 @@ export const lumia = {
   applyScheme: (schemeId: number, { type, id }: Target) =>
     post<{ scene?: string; light_ids?: number[] }>(`/api/scenes/${schemeId}/apply`, { target_type: type, target_id: id }),
   stopSchemes: ({ type, id }: Target) => post("/api/scenes/stop", { target_type: type, target_id: id }),
+  /** Link a wallpaper to a scheme by its URL, or unlink it with null. */
+  setSchemeWallpaper: (schemeId: number, imageUrl: string | null) => put(`/api/scenes/${schemeId}/wallpaper`, { image_url: imageUrl }),
+  /** Store a wallpaper from this device in Luna Visia and link it to the scheme. */
+  storeSchemeWallpaper: (schemeId: number, dataUrl: string) =>
+    post(`/api/scenes/${schemeId}/wallpaper-image`, { content_base64: dataUrl.slice(dataUrl.indexOf(",") + 1) }),
   setAutomation: (kind: "weather" | "music", setting: Automation) => put(`/api/automations/${kind}`, setting),
   saveLocation: (place: Pick<Place, "name" | "latitude" | "longitude">) => put("/api/location", place),
   /** Rename a light, then re-infer its background from the new name, unless it has a picture of its own. */

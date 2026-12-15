@@ -23,8 +23,9 @@ from config import SSOConfig, UIConfig
 from sso import CURRENT_USER, LunaSingleSignOn, send_user
 
 ID = r"\d+"
-# A picture for a light, room, or group: larger than other requests, and slow while Visia captions it.
-PICTURE_ROUTE = re.compile(r"/api/(lights|rooms|groups)/\d+/background-image")
+# A picture for a light, room, or group, or a scheme's wallpaper: larger than other requests, and slow while
+# Visia captions it.
+PICTURE_ROUTE = re.compile(r"/api/((lights|rooms|groups)/\d+/background-image|scenes/\d+/wallpaper-image)")
 # The backend routes the browser app may reach, as (method, path pattern).
 PROXIED_ROUTES = tuple(
     (method, re.compile(pattern))
@@ -48,7 +49,8 @@ PROXIED_ROUTES = tuple(
         ("POST", rf"/api/(rooms|groups)/{ID}/lights"),
         ("DELETE", rf"/api/(rooms|groups)/{ID}/lights/{ID}"),
         ("POST", r"/api/scenes(/stop)?"),
-        ("PUT", rf"/api/scenes/{ID}"),
+        ("PUT", rf"/api/scenes/{ID}(/wallpaper)?"),
+        ("POST", rf"/api/scenes/{ID}/wallpaper-image"),
         ("DELETE", rf"/api/scenes/{ID}"),
         ("POST", rf"/api/scenes/{ID}/apply"),
         ("POST", r"/api/(transitions|schedules)"),

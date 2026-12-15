@@ -26,6 +26,8 @@ assistant setting a scheme. Select it for the sharper video.</em></p>
 - **Devices:** add, rename and remove lights, rooms and groups, each with a picture; add your own with **Add image**.
 - **Schemes:** solid colors or animated sequences (Candle light, Fireplace, Sunrise, ...) with fades you choose, and
   effects that blink, strobe, breathe, glow or cycle through every hue.
+- **Scheme wallpapers:** link the desktop wallpaper a scheme was made for. It is stored in Luna Visia, and schemes
+  with a wallpaper get their own section on the Schemes tab, each shown over its picture.
 - **Schedules and alarms** at fixed times or relative to sunrise and sunset.
 - **Weather:** your assistant looks up the forecast, and the lights take on the sky outside.
 - **Music:** the lights follow the mood of what Luna Vibia plays, and can pulse on the beat.

@@ -111,14 +111,14 @@ class LunaLumiaApplication:
     def _build_service(self) -> LumiaService:
         lights = LightRepository(self.database)
         collections = CollectionRepository(self.database)
+        tagger = VisiaImageTagger(self.config.visia_api_url, self.config.visia_companion_token)
         images = BackgroundImageService(
-            RoomImageRepository(self.database), lights, collections,
-            VisiaImageTagger(self.config.visia_api_url, self.config.visia_companion_token),
+            RoomImageRepository(self.database), lights, collections, tagger,
             LocalDrawings(LocalImageModel(self.config.imagegen_url)),
         )
         control = LightControlService(lights, self.adapter, self.scenes)
         transitions = TransitionService(TransitionRepository(self.database))
-        scenes = SceneService(SceneRepository(self.database), transitions, control, self.scenes)
+        scenes = SceneService(SceneRepository(self.database), transitions, control, self.scenes, tagger)
         location = LocationService(LocationRepository(self.database), self.config.timezone)
         weather = WeatherService(
             WeatherRepository(self.database),

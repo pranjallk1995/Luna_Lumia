@@ -1,6 +1,6 @@
 /** Schemes: the library, played on whatever Home has selected, with the weather and music automations beside it. */
 
-import { CloudSun, Music, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
+import { CloudSun, ImagePlus, Music, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { lumia, useAct, type Automation, type Dashboard, type Scheme, type Settings } from "../api";
@@ -8,6 +8,7 @@ import { parseTargetKey, placesOf, schemeDetails, schemePayload, schemeSegments,
 import { Toggle } from "./controls";
 import { Dialog } from "./Dialog";
 import type { Selection } from "./HomeTab";
+import { WallpaperDialog } from "./SchemeWallpaper";
 import { NewScheme, SchemeEditor, Transitions } from "./SchemesTab";
 import { useToast } from "./Toasts";
 
@@ -26,6 +27,7 @@ const FILTERS: Filter[] = [
   { id: "weather", label: "Weather", test: (scheme) => Boolean(scheme.weather_slots?.length) },
   { id: "music", label: "Music", test: (scheme) => Boolean(scheme.music_moods?.length) },
   { id: "keys", label: "Keys", test: (scheme) => scheme.kind === "keys" },
+  { id: "wallpapers", label: "Wallpapers", test: (scheme) => Boolean(scheme.wallpaper_url) },
 ];
 
 const words = (slot: string) => slot.replace(/_/g, " ").replace("/", ", ").replace(/^./, (first) => first.toUpperCase());
@@ -43,7 +45,7 @@ function Strip({ scheme, dashboard, className }: { scheme: Scheme; dashboard: Da
 /** Where a scheme plays (see placesOf). */
 const places = (dashboard: Dashboard, lightIds: number[]) => placesOf(dashboard, lightIds).join(", ");
 
-function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit }: { scheme: Scheme; dashboard: Dashboard; chosen: number[]; onPlay: () => void; onEdit: () => void }) {
+function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit, onWallpaper }: { scheme: Scheme; dashboard: Dashboard; chosen: number[]; onPlay: () => void; onEdit: () => void; onWallpaper: () => void }) {
   const act = useAct();
   const toast = useToast();
   const playingOn = Object.entries(dashboard.playing)
@@ -68,7 +70,7 @@ function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit }: { scheme: Sch
   };
 
   return (
-    <article className={playing ? "ll-scheme-card ll-scheme-card-on" : "ll-scheme-card"}>
+    <article className={`ll-scheme-card${playing ? " ll-scheme-card-on" : ""}${scheme.wallpaper_url ? " ll-scheme-card-wallpaper" : ""}`}>
       <button
         className={`ll-card-play${fx ? ` ll-fx ll-fx-${fx}` : ""}`}
         type="button"
@@ -76,6 +78,7 @@ function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit }: { scheme: Sch
         title={here ? "Stop on the selection" : playing ? "Play on the selection too" : "Play on the selection"}
         onClick={here ? () => stop(chosen) : onPlay}
       >
+        {scheme.wallpaper_url && <img className="ll-card-wallpaper" src={scheme.wallpaper_url} alt="" loading="lazy" />}
         <Strip scheme={scheme} dashboard={dashboard} className="ll-card-strip" />
         <span className="ll-card-play-icon" aria-hidden="true">
           {here ? <Square size={15} /> : <Play size={16} />}
@@ -94,13 +97,16 @@ function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit }: { scheme: Sch
             {moving}
           </span>
         </div>
-        {(playing || !scheme.is_preset) && (
+        {(
           <span className="ll-scheme-card-actions">
             {playing && (
               <button className="lv-icon-button" type="button" aria-label={`Stop ${scheme.name} everywhere`} title={`Stop everywhere (${places(dashboard, playingOn)})`} onClick={() => stop(playingOn)}>
                 <Square size={13} />
               </button>
             )}
+            <button className="lv-icon-button" type="button" aria-label={`${scheme.wallpaper_url ? "Change" : "Add"} the wallpaper for ${scheme.name}`} title={scheme.wallpaper_url ? "Change wallpaper" : "Add a wallpaper"} onClick={onWallpaper}>
+              <ImagePlus size={14} />
+            </button>
             {!scheme.is_preset && (
               <>
             <button className="lv-icon-button" type="button" aria-label={`Edit ${scheme.name}`} title="Edit" onClick={onEdit}>
@@ -176,6 +182,7 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
   const [editing, setEditing] = useState<Scheme | null>(null);
   const [creating, setCreating] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [papering, setPapering] = useState<Scheme | null>(null);
 
   const roomChips = dashboard.rooms.map((room) => ({ key: targetKey("group", room.id), name: room.name }));
   const groupChips = dashboard.groups.map((group) => ({ key: targetKey("group", group.id), name: group.name }));
@@ -193,6 +200,16 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
   const shown = dashboard.scenes
     .filter((scheme) => test(scheme) && (!query || scheme.name.toLowerCase().includes(query)))
     .sort((a, b) => Number(a.is_preset) - Number(b.is_preset) || a.name.localeCompare(b.name));
+  // Schemes made for a wallpaper get their own section, over their pictures; the rest follow.
+  const papered = shown.filter((scheme) => scheme.wallpaper_url);
+  const plain = shown.filter((scheme) => !scheme.wallpaper_url);
+  const cards = (list: Scheme[], className: string) => (
+    <div className={className}>
+      {list.map((scheme) => (
+        <SchemeCard scheme={scheme} dashboard={dashboard} chosen={chosen} onPlay={() => play(scheme)} onEdit={() => setEditing(scheme)} onWallpaper={() => setPapering(scheme)} key={scheme.id} />
+      ))}
+    </div>
+  );
 
   const play = (scheme: Scheme) =>
     act(async () => {
@@ -279,13 +296,25 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
               <input className="lv-input" type="search" placeholder="Search schemes" aria-label="Search schemes" value={search} onChange={(event) => setSearch(event.target.value)} />
             </label>
           </div>
-          {shown.length ? (
-            <div className="ll-scheme-cards">
-              {shown.map((scheme) => (
-                <SchemeCard scheme={scheme} dashboard={dashboard} chosen={chosen} onPlay={() => play(scheme)} onEdit={() => setEditing(scheme)} key={scheme.id} />
-              ))}
-            </div>
-          ) : (
+          {papered.length > 0 && (
+            <section className="ll-scheme-group" aria-labelledby="wallpaper-schemes-title">
+              <h3 id="wallpaper-schemes-title" className="ll-scheme-group-title">
+                With wallpapers <span className="ll-count">{papered.length}</span>
+              </h3>
+              {cards(papered, "ll-scheme-cards ll-wallpaper-cards")}
+            </section>
+          )}
+          {plain.length > 0 && (
+            <section className="ll-scheme-group" aria-labelledby={papered.length ? "plain-schemes-title" : undefined} aria-label={papered.length ? undefined : "Schemes"}>
+              {papered.length > 0 && (
+                <h3 id="plain-schemes-title" className="ll-scheme-group-title">
+                  Other schemes <span className="ll-count">{plain.length}</span>
+                </h3>
+              )}
+              {cards(plain, "ll-scheme-cards")}
+            </section>
+          )}
+          {shown.length === 0 && (
             <p className="lv-alert">No schemes match.</p>
           )}
         </section>
@@ -298,6 +327,7 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
       <Transitions dashboard={dashboard} />
 
       {creating && <NewScheme dashboard={dashboard} settings={settings} onClose={() => setCreating(false)} />}
+      {papering && <WallpaperDialog scheme={dashboard.scenes.find((scheme) => scheme.id === papering.id) ?? papering} settings={settings} onClose={() => setPapering(null)} />}
       {editing && (
         <Dialog title={`Edit ${editing.name}`} size="large" onClose={() => setEditing(null)}>
           <SchemeEditor scheme={editing} dashboard={dashboard} settings={settings} onDone={() => setEditing(null)} />

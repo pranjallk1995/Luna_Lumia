@@ -865,11 +865,13 @@ class SceneService:
         transitions: TransitionService,
         control: LightControlService,
         engine: SceneEngine,
+        tagger: VisiaImageTagger | None = None,
     ) -> None:
         self.scenes = scenes
         self.transitions = transitions
         self.control = control
         self.engine = engine
+        self.tagger = tagger
 
     @staticmethod
     def describe(scene: Row, transitions: dict[int, Row]) -> Row:
@@ -933,6 +935,33 @@ class SceneService:
         if not scene:
             raise NotFoundError(SCENE_NOT_FOUND)
         return scene
+
+    # Tags a scheme's wallpaper carries in Luna Visia, beside "luna lumia", so Visia can show them together.
+    WALLPAPER_TAGS = ("wallpaper", "scheme wallpaper")
+
+    def set_wallpaper(self, scene_id: int, wallpaper_url: str | None) -> Row:
+        """Link a wallpaper (a picture URL, ideally Luna Visia's) to a scheme, or unlink it with None."""
+        wallpaper_url = Validators.image_url(wallpaper_url)
+        self.get(scene_id)
+        updated = self.scenes.update_wallpaper(scene_id, wallpaper_url)
+        if not updated:
+            raise NotFoundError(SCENE_NOT_FOUND)
+        scene = self.describe(updated, self.transitions.by_id())
+        outcome = self.tagger.tag(wallpaper_url, (*self.WALLPAPER_TAGS, scene["name"].casefold())) if self.tagger else None
+        if outcome:
+            scene["visia_tag"] = outcome
+        return scene
+
+    def store_wallpaper(self, scene_id: int, content_base64: str) -> Row:
+        """Store a wallpaper from the page in Luna Visia, tagged with the scheme, and link it to the scheme."""
+        if not self.tagger:
+            raise ValueError("Luna Visia is not set up for Lumia.")
+        if not isinstance(content_base64, str) or not content_base64:
+            raise ValueError("Send the wallpaper as content_base64.")
+        name = self.get(scene_id)["name"]
+        stem = re.sub(r"[^0-9A-Za-z]+", "_", f"{name} wallpaper").strip("_").lower() or "scheme_wallpaper"
+        image = self.tagger.store(stem, [*self.WALLPAPER_TAGS, name.casefold()], content_base64)
+        return self.set_wallpaper(scene_id, image["public_url"])
 
     def delete(self, scene_id: int) -> None:
         if self.get(scene_id)["is_preset"]:

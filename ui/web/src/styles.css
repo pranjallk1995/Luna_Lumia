@@ -2041,6 +2041,16 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-scheme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.7rem; }
 .ll-scheme-card { display: grid; gap: 0.55rem; align-content: start; min-width: 0; padding: 0.6rem; border: 1px solid var(--lv-border); border-radius: 12px; background: #161616; }
 .ll-scheme-card-on { border-color: var(--ll-lit); box-shadow: inset 0 0 0 1px var(--ll-lit); background: rgba(255, 190, 85, 0.07); }
+/* Schemes made for a wallpaper: their own section, each card over its wallpaper with the colors along its foot. */
+.ll-scheme-group { display: grid; gap: 0.55rem; min-width: 0; }
+.ll-scheme-group + .ll-scheme-group { margin-top: 1.1rem; }
+.ll-scheme-group-title { display: flex; align-items: center; gap: 0.4rem; margin: 0; color: var(--lv-muted); font-size: 0.9rem; font-weight: 650; }
+.ll-wallpaper-cards { grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.ll-card-wallpaper { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 0.5rem; background: #222222; }
+.ll-scheme-card-wallpaper .ll-card-play { overflow: hidden; }
+.ll-scheme-card-wallpaper .ll-card-strip { position: absolute; right: 0; bottom: 0; left: 0; height: 0.7rem; border-radius: 0 0 0.5rem 0.5rem; }
+.ll-scheme-card-wallpaper .ll-card-live { bottom: 1.05rem; }
+.ll-wallpaper-preview { display: block; width: 100%; max-height: 14rem; object-fit: cover; border: 1px solid var(--lv-border); border-radius: 10px; }
 .ll-card-strip { display: flex; height: 3rem; overflow: hidden; border-radius: 0.5rem; background: #222222; }
 .ll-card-play { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 0.5rem; background: transparent; cursor: pointer; }
 .ll-card-play-icon { position: absolute; top: 50%; right: 0.55rem; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: rgba(17, 17, 17, 0.75); color: #f5f5f5; opacity: 0; transform: translateY(-50%); transition: opacity 120ms ease; }

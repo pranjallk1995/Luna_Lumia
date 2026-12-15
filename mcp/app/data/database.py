@@ -122,6 +122,8 @@ ALTER TABLE scenes ADD COLUMN IF NOT EXISTS color_temp SMALLINT
 ALTER TABLE scenes ADD COLUMN IF NOT EXISTS steps JSONB NOT NULL DEFAULT '[]';
 ALTER TABLE scenes ADD COLUMN IF NOT EXISTS loops BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE scenes ADD COLUMN IF NOT EXISTS is_preset BOOLEAN NOT NULL DEFAULT FALSE;
+-- A wallpaper a scheme was made for (a Luna Visia picture), shown with it on the Schemes tab.
+ALTER TABLE scenes ADD COLUMN IF NOT EXISTS wallpaper_url TEXT;
 UPDATE scenes SET is_preset = TRUE
 WHERE NOT is_preset AND (name, color, brightness) IN
  (('Warm evening', '#FFB36B', 55), ('Focus', '#E8F1FF', 100), ('Night light', '#FF6B3D', 12));

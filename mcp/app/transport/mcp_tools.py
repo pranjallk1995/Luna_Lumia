@@ -298,7 +298,8 @@ class LumiaMCPTools:
             """List color schemes (solid, sequence, and per-key "keys"), transitions, and what is playing per light.
 
             Each scheme's "weather_slots" lists the weather it plays for (e.g. "rain/night"),
-            and "music_moods" the moods of music it plays for (e.g. "sleep").
+            and "music_moods" the moods of music it plays for (e.g. "sleep"); "wallpaper_url" is the
+            wallpaper linked to it (set_scheme_wallpaper), if any.
             """
             return {
                 "schemes": self.service.decorate(scenes.list()),
@@ -454,6 +455,21 @@ class LumiaMCPTools:
         def stop_scheme(target_type: str = "all", target_id: int | None = None):
             """Stop sequence schemes on all lights, one light, or a room/group."""
             return scenes.stop(target_type, target_id)
+
+        @server.tool()
+        def set_scheme_wallpaper(scheme_id: int, image_url: str):
+            """Link a wallpaper to a scheme, e.g. the desktop wallpaper a per-key scheme was designed from.
+
+            Store the picture with Luna Visia's upload_image first and pass its public_url; Lumia tags it
+            "luna lumia", "wallpaper", and the scheme's name in Visia. The Schemes tab shows schemes with a
+            wallpaper in their own section, over their picture; list_schemes gives each one's wallpaper_url.
+            """
+            return scenes.set_wallpaper(scheme_id, LightImageUpdate(image_url=image_url).image_url)
+
+        @server.tool()
+        def clear_scheme_wallpaper(scheme_id: int):
+            """Unlink a scheme's wallpaper; the picture stays in Luna Visia."""
+            return scenes.set_wallpaper(scheme_id, None)
 
         @server.tool()
         def delete_scheme(scheme_id: int):

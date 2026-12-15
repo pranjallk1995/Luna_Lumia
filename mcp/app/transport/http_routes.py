@@ -375,6 +375,20 @@ class LumiaHTTPRoutes:
 
         self.route("PUT", "/api/scenes/{item_id}", update)
 
+        async def wallpaper(request: Request):
+            entry = await self.payload(request, LightImageUpdate)
+            return await anyio.to_thread.run_sync(scenes.set_wallpaper, self.path_id(request), entry.image_url)
+
+        async def store_wallpaper(request: Request):
+            body = await request.json()
+            return await anyio.to_thread.run_sync(
+                scenes.store_wallpaper, self.path_id(request), (body or {}).get("content_base64")
+            )
+
+        # A scheme's wallpaper: link a picture URL (null unlinks it), or store a picture from the page in Luna Visia.
+        self.route("PUT", "/api/scenes/{item_id}/wallpaper", wallpaper)
+        self.route("POST", "/api/scenes/{item_id}/wallpaper-image", store_wallpaper)
+
         transitions = self.service.transitions
 
         async def create_transition(request: Request):
