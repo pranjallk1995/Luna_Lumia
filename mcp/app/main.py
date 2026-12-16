@@ -47,6 +47,7 @@ from app.services.application import (
 )
 from app.services.music import MusicService
 from app.services.shortcuts import HotkeyWorker, ShortcutService
+from app.services.wallpapers import DesktopWallpapers
 from app.services.workers import MusicWorker, PlaybackKeeper, ScheduleWorker, WeatherWorker
 
 
@@ -118,7 +119,9 @@ class LunaLumiaApplication:
         )
         control = LightControlService(lights, self.adapter, self.scenes)
         transitions = TransitionService(TransitionRepository(self.database))
-        scenes = SceneService(SceneRepository(self.database), transitions, control, self.scenes, tagger)
+        scenes = SceneService(
+            SceneRepository(self.database), transitions, control, self.scenes, tagger, DesktopWallpapers(self.icue)
+        )
         location = LocationService(LocationRepository(self.database), self.config.timezone)
         weather = WeatherService(
             WeatherRepository(self.database),

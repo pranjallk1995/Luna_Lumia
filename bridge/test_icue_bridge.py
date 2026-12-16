@@ -14,6 +14,8 @@ from pathlib import Path
 
 from icue_bridge import WM_APP, WM_HOTKEY, AppLauncher, HotkeyListener, parse_combo
 from icue_bridge import BridgeConfig, BridgeServer, ICueLights, ICueUnavailable, led_name, make_handler, parse_keys, parse_rgb, watch, OpenRgbProcess
+from icue_bridge import DesktopWallpaper
+import base64
 
 TOKEN = "t" * 32
 
@@ -291,6 +293,35 @@ class HttpTests(unittest.TestCase):
                 break
             threading.Event().wait(0.05)
         self.assertEqual(quits, [0])
+
+    def test_wallpaper_is_saved_beside_the_bridge_and_shown_and_needs_the_token(self):
+        shown = []
+        folder = Path(tempfile.mkdtemp())
+        self.server.RequestHandlerClass.wallpaper = DesktopWallpaper(folder, lambda *args: shown.append(args))
+        jpeg = b"\xff\xd8\xff\xe0" + b"x" * 100
+        body = {"image_base64": base64.b64encode(jpeg).decode()}
+        self.assertEqual(self.call("PUT", "/wallpaper", body, token="x" * 32)[0], 401)
+        self.assertEqual(shown, [])
+        status, answer = self.call("PUT", "/wallpaper", body)
+        self.assertEqual(status, 200)
+        self.assertTrue(answer["file"].startswith("wallpaper_") and answer["file"].endswith(".jpg"))
+        self.assertEqual(shown, [(folder / answer["file"], "10", "0")])
+        self.assertEqual((folder / answer["file"]).read_bytes(), jpeg)
+        # A new picture replaces the old one on disk; Windows keeps its own copy of what it shows.
+        png = b"\x89PNG\r\n\x1a\n" + b"y" * 50
+        status, second = self.call("PUT", "/wallpaper", {"image_base64": base64.b64encode(png).decode(), "style": "fit"})
+        self.assertEqual(shown[-1][1:], ("6", "0"))
+        self.assertEqual([path.name for path in folder.iterdir()], [second["file"]])
+
+    def test_wallpaper_must_be_a_picture_in_a_known_style(self):
+        shown = []
+        self.server.RequestHandlerClass.wallpaper = DesktopWallpaper(Path(tempfile.mkdtemp()), lambda *a: shown.append(a))
+        text = base64.b64encode(b"MZ not a picture").decode()
+        self.assertEqual(self.call("PUT", "/wallpaper", {"image_base64": text})[0], 400)
+        self.assertEqual(self.call("PUT", "/wallpaper", {"image_base64": "%%%"})[0], 400)
+        jpeg = base64.b64encode(b"\xff\xd8\xff" + b"z" * 10).decode()
+        self.assertEqual(self.call("PUT", "/wallpaper", {"image_base64": jpeg, "style": "melt"})[0], 400)
+        self.assertEqual(shown, [])
 
     def test_openrgb_restart_needs_the_token(self):
         ended = []

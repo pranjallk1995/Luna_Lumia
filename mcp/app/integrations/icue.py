@@ -19,6 +19,7 @@ DEFAULT_PORT = 6743
 SCHEME = "icue://"
 FANS_NOT_SET_UP = "This iCUE bridge has no fan modes yet: update it and run bridge/install_fans.ps1 as admin"
 UPDATE_BRIDGE = "This iCUE bridge cannot color single keys yet: update it on the PC with bridge/install.ps1"
+NO_WALLPAPERS = "This iCUE bridge cannot set wallpapers yet: update it on the PC with bridge/install.ps1"
 
 # Names a per-key color may use for many keys at once, as iCUE names a full-size keyboard's keys.
 KEY_GROUPS: dict[str, tuple[str, ...]] = {
@@ -190,6 +191,14 @@ class ICueAdapter:
             return self._request(host, port, "PUT", "/fans", body, timeout=12)
         except LookupError as error:
             raise LookupError(FANS_NOT_SET_UP if NOT_FOUND in str(error) else str(error)) from error
+
+    def set_wallpaper(self, host: str, port: int, image_base64: str, style: str = "fill") -> dict:
+        """Make a picture (JPEG, PNG or BMP, in base64) the desktop wallpaper of the bridge's PC."""
+        try:
+            return self._request(host, port, "PUT", "/wallpaper", {"image_base64": image_base64, "style": style},
+                                 timeout=20)
+        except LookupError as error:
+            raise LookupError(NO_WALLPAPERS if NOT_FOUND in str(error) else str(error)) from error
 
     def restart(self, host: str, port: int) -> dict:
         """Ask the bridge to restart itself with a fresh iCUE session; the keeper on the PC starts it again."""

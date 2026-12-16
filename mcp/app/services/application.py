@@ -866,12 +866,14 @@ class SceneService:
         control: LightControlService,
         engine: SceneEngine,
         tagger: VisiaImageTagger | None = None,
+        desktop: Any = None,
     ) -> None:
         self.scenes = scenes
         self.transitions = transitions
         self.control = control
         self.engine = engine
         self.tagger = tagger
+        self.desktop = desktop  # DesktopWallpapers: puts a scheme's wallpaper on the PCs it plays on
 
     @staticmethod
     def describe(scene: Row, transitions: dict[int, Row]) -> Row:
@@ -984,6 +986,8 @@ class SceneService:
             "light_ids": [light["id"] for light in lights],
         }
         LOG.info("Applying scheme %r to %s %s: lights %s", scene["name"], target_type, target_id, summary["light_ids"])
+        if self.desktop is not None and scene.get("wallpaper_url") and tenancy.is_owner():
+            summary["desktop_wallpaper"] = self.desktop.show(scene["wallpaper_url"], lights, self.control.lights.list())
         if scene["kind"] == "solid":
             state = LightState(
                 on=True,

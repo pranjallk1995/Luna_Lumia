@@ -27,6 +27,11 @@ anything another program drives; iCUE also lists ASUS boards, which OpenRGB usua
                                         "running", "fan_control", "error"}
     PUT /fans                       {"mode": "silent" | "standard" | "turbo" | "full speed",
                                      "speeds": {fan id: percent, ...}?}
+    PUT /wallpaper                  {"image_base64": JPEG, PNG or BMP, "style": "fill" | "fit" | ...?}
+                                    -> {"ok": true, "file": name}
+
+The wallpaper is a scheme's, sent by Lumia when the scheme plays on this PC's lights. The bridge keeps only the
+picture it shows now, in wallpapers\ beside this file, and sets it for the signed-in user.
 
 Fan modes are presets of a speed per motherboard fan, applied through FanControl by the fan helper
 (lumia_fans.ps1, run as admin at sign-in by ``install.ps1 -Fans``) because FanControl runs as admin.
@@ -48,6 +53,8 @@ are the LED's center in iCUE's layout units from the device's top left, so patte
 columns, or distance. Keys left out keep their color, or take ``default`` when it is given.
 """
 
+import base64
+import hashlib
 import hmac
 import json
 import logging
@@ -74,6 +81,7 @@ NOT_ANSWERING = "iCUE is not answering; the bridge restarts itself shortly"
 ALPHA = 255
 MAX_BODY_BYTES = 1024
 MAX_KEYS_BODY_BYTES = 64 * 1024  # a color for each of a full keyboard's keys
+MAX_WALLPAPER_BODY_BYTES = 32 * 1024 * 1024  # a large picture, in base64
 DEVICE_TYPES = {
     "keyboard": "CDT_Keyboard",
     "mouse": "CDT_Mouse",
@@ -648,6 +656,60 @@ class OpenRgbProcess:
         return {"restarting": True}
 
 
+def windows_wallpaper(path: Path, style: str, tile: str) -> None:
+    """Show ``path`` as the signed-in user's desktop wallpaper, and keep it after they sign out."""
+    import ctypes
+    import winreg
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Desktop", 0, winreg.KEY_SET_VALUE) as key:
+        winreg.SetValueEx(key, "WallpaperStyle", 0, winreg.REG_SZ, style)
+        winreg.SetValueEx(key, "TileWallpaper", 0, winreg.REG_SZ, tile)
+    spi_setdeskwallpaper, spif_updateinifile, spif_sendchange = 0x0014, 0x01, 0x02
+    if not ctypes.windll.user32.SystemParametersInfoW(spi_setdeskwallpaper, 0, str(path),
+                                                      spif_updateinifile | spif_sendchange):
+        raise ICueUnavailable("Windows did not take the wallpaper")
+
+
+class DesktopWallpaper:
+    """Sets this PC's desktop wallpaper to a picture Lumia sends: the wallpaper of a scheme it plays here."""
+
+    FORMATS = {b"\xff\xd8\xff": ".jpg", b"\x89PNG\r\n\x1a\n": ".png", b"BM": ".bmp"}
+    # Windows' WallpaperStyle and TileWallpaper for each way of laying a picture on the desktop.
+    STYLES = {"fill": ("10", "0"), "fit": ("6", "0"), "stretch": ("2", "0"), "center": ("0", "0"),
+              "span": ("22", "0"), "tile": ("0", "1")}
+
+    def __init__(self, folder: Path, show=windows_wallpaper) -> None:
+        self.folder, self.show = folder, show
+
+    def set(self, body: bytes) -> dict:
+        request = json.loads(body)
+        if not isinstance(request, dict) or not isinstance(request.get("image_base64"), str):
+            raise ValueError("Send the picture as image_base64")
+        style = request.get("style", "fill")
+        if style not in self.STYLES:
+            raise ValueError(f"style must be one of {sorted(self.STYLES)}")
+        try:
+            picture = base64.b64decode(request["image_base64"], validate=True)
+        except ValueError as error:
+            raise ValueError("image_base64 is not base64") from error
+        suffix = next((suffix for magic, suffix in self.FORMATS.items() if picture.startswith(magic)), None)
+        if suffix is None:
+            raise ValueError("The wallpaper must be a JPEG, PNG or BMP picture")
+        self.folder.mkdir(exist_ok=True)
+        # Named by its content, so Windows sees a new file (and redraws) whenever the picture changes.
+        path = self.folder / f"wallpaper_{hashlib.sha256(picture).hexdigest()[:16]}{suffix}"
+        if not path.exists():
+            temporary = path.with_suffix(".tmp")
+            temporary.write_bytes(picture)
+            temporary.replace(path)
+        self.show(path, *self.STYLES[style])
+        for old in self.folder.glob("wallpaper_*"):
+            if old != path:
+                old.unlink(missing_ok=True)
+        log.info("Wallpaper set to %s (%s)", path.name, style)
+        return {"ok": True, "file": path.name}
+
+
 class BridgeHandler(BaseHTTPRequestHandler):
     """The bridge's HTTP API; make_handler gives it the lights, token, hotkeys, and fans it serves."""
 
@@ -656,6 +718,7 @@ class BridgeHandler(BaseHTTPRequestHandler):
     hotkeys: HotkeyListener
     fans: FanModes
     openrgb: OpenRgbProcess
+    wallpaper: DesktopWallpaper
     quit = staticmethod(os._exit)  # leaves at once, even with a thread stuck in iCUE
 
     protocol_version = "HTTP/1.1"
@@ -724,6 +787,8 @@ class BridgeHandler(BaseHTTPRequestHandler):
             self.guarded(set_hotkeys)
         elif self.path == "/fans":
             self.guarded(lambda: self.fans.set(self.read_body()))
+        elif self.path == "/wallpaper":
+            self.guarded(lambda: self.wallpaper.set(self.read_body(MAX_WALLPAPER_BODY_BYTES)))
         elif len(parts) == 4 and parts[1] == "devices" and parts[3] == "color":
             name = unquote(parts[2])
 
@@ -765,11 +830,13 @@ class BridgeHandler(BaseHTTPRequestHandler):
 
 
 def make_handler(lights: ICueLights, token: str, hotkeys: HotkeyListener | None = None,
-                 fans: FanModes | None = None, openrgb: OpenRgbProcess | None = None):
+                 fans: FanModes | None = None, openrgb: OpenRgbProcess | None = None,
+                 wallpaper: DesktopWallpaper | None = None):
+    here = Path(__file__).resolve().parent
     return type("Handler", (BridgeHandler,), {
         "lights": lights, "token": token,
-        "hotkeys": hotkeys or HotkeyListener(), "fans": fans or FanModes(Path(__file__).resolve().parent),
-        "openrgb": openrgb or OpenRgbProcess(),
+        "hotkeys": hotkeys or HotkeyListener(), "fans": fans or FanModes(here),
+        "openrgb": openrgb or OpenRgbProcess(), "wallpaper": wallpaper or DesktopWallpaper(here / "wallpapers"),
     })
 
 

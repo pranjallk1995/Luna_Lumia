@@ -463,6 +463,7 @@ class LumiaMCPTools:
             Store the picture with Luna Visia's upload_image first and pass its public_url; Lumia tags it
             "luna lumia", "wallpaper", and the scheme's name in Visia. The Schemes tab shows schemes with a
             wallpaper in their own section, over their picture; list_schemes gives each one's wallpaper_url.
+            Playing the scheme on a PC's lights also makes it that PC's desktop wallpaper, through its iCUE bridge.
             """
             return scenes.set_wallpaper(scheme_id, LightImageUpdate(image_url=image_url).image_url)
 
