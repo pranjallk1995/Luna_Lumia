@@ -126,6 +126,25 @@ class EnginePlaysEffectsTests(unittest.TestCase):
         self.assertGreaterEqual(changes, 4)
 
 
+    def test_schemes_that_play_until_stopped_are_kept_for_a_restart(self):
+        async def send(address, **state):
+            pass
+
+        engine = SceneEngine(send)
+        engine.start()
+        try:
+            light = lambda light_id: [{"id": light_id, "ip_address": f"10.0.0.{light_id}"}]
+            # Not looping, but its only step shimmers forever: it never ends on its own.
+            engine.play(1, [step(effects=[motion("breathe", period=1.0)])], False, light(1))
+            engine.play(2, [step(color="#FF0000", hold=0.05)] * 2, True, light(2))
+            # Effects that stop after a hold end the scheme, so it is not played again.
+            engine.play(3, [step(effects=[motion("blink", period=0.3)], hold=30)], False, light(3))
+            engine.play(4, [step(color="#00FF00", hold=30)], False, light(4))
+            self.assertEqual(engine.resumable(), {1: 1, 2: 2})
+        finally:
+            engine.close()
+
+
 class HotkeyModelTests(unittest.TestCase):
     def test_combos_are_written_one_way(self):
         self.assertEqual(normalize_hotkey("alt + ctrl + 1"), "Ctrl+Alt+1")

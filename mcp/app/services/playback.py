@@ -391,6 +391,12 @@ class Playback:
     frame: dict[str, Any] | None = None  # the state last sent, for showing what the lights show
     started: float = field(default_factory=time.monotonic)  # effects keep time from here, across steps and loops
 
+    @property
+    def endless(self) -> bool:
+        """Whether it plays until stopped: it loops, or its last step runs effects with no hold."""
+        last = self.steps[-1] if self.steps else None
+        return self.loops or (last is not None and bool(last.effects) and last.hold_s <= 0)
+
 
 class SceneEngine:
     """Play sequence schemes on a private event loop; one playback per light.
@@ -441,12 +447,13 @@ class SceneEngine:
             return {light_id: playback.scene_id for light_id, playback in self.playbacks.items()}
 
     def resumable(self) -> dict[int, int]:
-        """Light id -> saved scheme playing on it in a loop: what to play again after a restart.
+        """Light id -> saved scheme playing on it until stopped: what to play again after a restart.
 
-        Previews (scheme 0), music beats, and sequences that end on their own are left out."""
+        That is a looping scheme, or one whose last step runs effects forever. Previews (scheme 0), music
+        beats, and sequences that end on their own are left out."""
         with self._lock:
             return {light_id: playback.scene_id for light_id, playback in self.playbacks.items()
-                    if playback.scene_id and playback.loops and playback.clock is None}
+                    if playback.scene_id and playback.endless and playback.clock is None}
 
     def live(self) -> dict[int, dict[str, Any]]:
         """Light id -> the brightness and color or temperature a playing scheme last sent it."""
