@@ -60,6 +60,7 @@ SCENE_NOT_FOUND = "Scene not found"
 FINDING_PC_DEVICES = "Finding PC devices"
 GROUP_NOT_FOUND = "Room/group not found"
 LIGHT_NOT_FOUND = "Light not found"
+NO_VISIA = "Luna Visia is not set up for Lumia."
 
 if TYPE_CHECKING:
     from app.integrations.local_images import LocalDrawings
@@ -313,7 +314,7 @@ class BackgroundImageService:
     def store_image(self, kind: str, item_id: int, content_base64: str) -> Row:
         """Store a picture from the page in Luna Visia and show it on a light, room, or group."""
         if not self.tagger:
-            raise ValueError("Luna Visia is not set up for Lumia.")
+            raise ValueError(NO_VISIA)
         if not isinstance(content_base64, str) or not content_base64:
             raise ValueError("Send the picture as content_base64.")
         name = self._item(kind, item_id)["name"]
@@ -356,7 +357,7 @@ class BackgroundImageService:
         if not self.drawings:
             raise ValueError("Luna Sentia's image model is turned off for Lumia.")
         if not self.tagger:
-            raise ValueError("Luna Visia is not set up for Lumia.")
+            raise ValueError(NO_VISIA)
         prompt = self.drawing_prompt(kind, self._item(kind, item_id), details)
 
         def keep(picture: bytes) -> dict[str, Any]:
@@ -957,7 +958,7 @@ class SceneService:
     def store_wallpaper(self, scene_id: int, content_base64: str) -> Row:
         """Store a wallpaper from the page in Luna Visia, tagged with the scheme, and link it to the scheme."""
         if not self.tagger:
-            raise ValueError("Luna Visia is not set up for Lumia.")
+            raise ValueError(NO_VISIA)
         if not isinstance(content_base64, str) or not content_base64:
             raise ValueError("Send the wallpaper as content_base64.")
         name = self.get(scene_id)["name"]

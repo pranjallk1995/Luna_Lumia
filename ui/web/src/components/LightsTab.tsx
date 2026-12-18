@@ -329,7 +329,7 @@ export function FindMoved({ dashboard, settings }: TabProps) {
       toast(`Looking for moved lights failed: ${messageOf(failure, "please try again.")}`);
     } finally {
       setScanning(false);
-      client.invalidateQueries({ queryKey: ["dashboard"] });
+      void client.invalidateQueries({ queryKey: ["dashboard"] });
     }
   };
   return (

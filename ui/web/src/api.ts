@@ -257,7 +257,7 @@ export function useAct() {
         toast(messageOf(failure, fallback));
         return false;
       } finally {
-        client.invalidateQueries({ queryKey: KEY });
+        void client.invalidateQueries({ queryKey: KEY });
       }
     },
     [client, toast],
@@ -344,8 +344,10 @@ export function useShortcutAct() {
   return useCallback(
     async (action: () => Promise<unknown>, fallback?: string) => {
       const done = await act(action, fallback);
-      client.invalidateQueries({ queryKey: SHORTCUTS });
-      client.invalidateQueries({ queryKey: ["leds"] });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: SHORTCUTS }),
+        client.invalidateQueries({ queryKey: ["leds"] }),
+      ]);
       return done;
     },
     [act, client],

@@ -12,12 +12,14 @@ import json
 import os
 import socket
 import sys
+import tempfile
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-CACHE = Path("/tmp/pc_host")
+# In the watcher's own container, whose temporary folder no one else writes to.
+CACHE = Path(tempfile.gettempdir()) / "pc_host"
 
 
 def listening(host: str, port: int, timeout: float) -> bool:
