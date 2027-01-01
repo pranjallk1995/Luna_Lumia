@@ -1,4 +1,4 @@
-import { AlarmClock, Clock, MapPin, Plus, Save, Sun, Sunrise, Sunset, Repeat, CalendarDays, Trash2, type LucideIcon } from "lucide-react";
+import { AlarmClock, Clock, MapPin, Plus, Save, Sun, Sunrise, Sunset, Repeat, CalendarDays, Trash2, type LucideIcon, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { lumia, useAct, type Dashboard, type Schedule, type Settings } from "../api";
@@ -209,9 +209,6 @@ function ScheduleForm({ dashboard, settings, editing, onSaved, onDeleted }: TabP
     setDays((current) => (current.includes(day) ? current.filter((other) => other !== day) : [...current, day].sort((a, b) => a - b)));
 
   const preview = when === "time" ? null : shifted(dashboard.location?.[when], offset);
-  // Rooms, groups, and every light: the places a schedule can act on, as chips; single lights in a menu.
-  const places = options.filter((option) => option.type !== "light");
-  const lights = options.filter((option) => option.type === "light");
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -314,23 +311,27 @@ function ScheduleForm({ dashboard, settings, editing, onSaved, onDeleted }: TabP
       </label>
       <div className="lv-field">
         On
-        <div className="ll-chips" role="group" aria-label="On">
-          {places.map((option) => (
-            <button className={target === option.key ? "ll-choice ll-choice-active" : "ll-choice"} type="button" aria-pressed={target === option.key} key={option.key} onClick={() => setTarget(option.key)}>
-              {option.label.replace(/^(Room|Group) · /, "")}
-            </button>
+        <select className="lv-select" aria-label="On" value={target} onChange={(event) => setTarget(event.target.value)}>
+          {options.filter((option) => !/^(Room|Group|Light) · /.test(option.label)).map((option) => (
+            <option value={option.key} key={option.key}>
+              {option.label}
+            </option>
           ))}
-        </div>
-        {lights.length > 0 && (
-          <select className="lv-select" aria-label="Or one light" value={lights.some((option) => option.key === target) ? target : ""} onChange={(event) => event.target.value && setTarget(event.target.value)}>
-            <option value="">Or one light…</option>
-            {lights.map((option) => (
-              <option value={option.key} key={option.key}>
-                {option.label.replace(/^Light · /, "")}
-              </option>
-            ))}
-          </select>
-        )}
+          {(["Room", "Group", "Light"] as const).map((place) => {
+            const inside = options.filter((option) => option.label.startsWith(`${place} · `));
+            return (
+              inside.length > 0 && (
+                <optgroup label={`${place}s`} key={place}>
+                  {inside.map((option) => (
+                    <option value={option.key} key={option.key}>
+                      {option.label.slice(place.length + 3)}
+                    </option>
+                  ))}
+                </optgroup>
+              )
+            );
+          })}
+        </select>
       </div>
       <div className="lv-field">
         Repeat
@@ -437,23 +438,23 @@ function ScheduleRow({ schedule, dashboard, settings, selected, onSelect }: TabP
 }
 
 export function SchedulesTab({ dashboard, settings }: TabProps) {
-  const [selected, setSelected] = useState<number | "new">(() => dashboard.schedules[0]?.id ?? "new");
+  const [selected, setSelected] = useState<number | "new" | null>(null);
+  const toast = useToast();
   const [locating, setLocating] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const sorted = [...dashboard.schedules].sort((a, b) => (minutesOf(scheduleClock(a)) ?? 1440) - (minutesOf(scheduleClock(b)) ?? 1440));
-  const editing = selected === "new" ? undefined : dashboard.schedules.find((schedule) => schedule.id === selected);
+  const editing = dashboard.schedules.find((schedule) => schedule.id === selected);
 
   // On a phone the editor sits below the list, so bring it into view.
   const choose = (next: number | "new") => {
-    setSelected(next);
+    setSelected(next === selected ? null : next);
     if (window.matchMedia("(max-width: 960px)").matches) window.setTimeout(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
   };
   const afterSave = (name: string) => {
-    if (selected === "new") {
-      const created = dashboard.schedules.find((schedule) => schedule.name === name);
-      if (created) setSelected(created.id);
-    }
+    setSelected(null);
+    toast(`${name} saved`);
   };
+  const open = selected === "new" || Boolean(editing);
 
   return (
     <>
@@ -476,10 +477,13 @@ export function SchedulesTab({ dashboard, settings }: TabProps) {
             <p className="lv-alert">No schedules yet. A schedule turns lights on or off, or plays a scheme, at a time or with the sun.</p>
           )}
         </section>
-        <aside className="ll-split-panel" ref={panel} aria-label={editing ? `Edit ${editing.name}` : "New schedule"}>
+        {open && <aside className="ll-split-panel" ref={panel} aria-label={editing ? `Edit ${editing.name}` : "New schedule"}>
           <div className="ll-panel-head">
             <span className="ll-now-label">{editing ? (editing.kind === "alarm" ? "Editing alarm" : "Editing schedule") : "New schedule or alarm"}</span>
             <strong>{editing?.name ?? "Untitled"}</strong>
+            <button className="lv-icon-button ll-panel-close" type="button" aria-label="Close" title="Close" onClick={() => setSelected(null)}>
+              <X size={17} />
+            </button>
           </div>
           <ScheduleForm
             dashboard={dashboard}
@@ -487,10 +491,10 @@ export function SchedulesTab({ dashboard, settings }: TabProps) {
             editing={editing}
             key={editing?.id ?? "new"}
             onSaved={afterSave}
-            onDeleted={() => setSelected("new")}
+            onDeleted={() => setSelected(null)}
           />
           <p className="lv-caption">Sunrise and sunset follow your location{dashboard.location ? `, ${dashboard.location.name}` : ""}. An alarm fades the lights up over its scheme's length.</p>
-        </aside>
+        </aside>}
       </div>
       {locating && <LocationDialog dashboard={dashboard} onClose={() => setLocating(false)} />}
     </>

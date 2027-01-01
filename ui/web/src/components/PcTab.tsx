@@ -6,13 +6,14 @@ import { PcSoftware } from "./PcSoftware";
 import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Scheme, type Settings } from "../api";
 import { messageOf, remember, remembered } from "../lib";
 import {
-  animatedScheme, covers, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, toggleKeys, viewBox, effectsFromScheme,
+  animatedScheme, covers, isKeyboard, isPcLight, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, rainbow, shown, toggleKeys, viewBox, wallpaperHosts, effectsFromScheme,
   type Led, type Pattern,
 } from "../pc";
 import { ColorInput, Slider, Toggle } from "./controls";
 import { MotionControls, SaveScene, ShortcutsSection, usePatternMotion } from "./Shortcuts";
 import { useToast } from "./Toasts";
-import { FanModes, FanSpeeds } from "./FanModes";
+import { FanModes, FanSpeeds, useHasFans } from "./FanModes";
+import { Menu, useView, Views } from "./Views";
 import { schemePayload } from "../dashboard";
 
 const LED_SIZE = 0.9;
@@ -237,8 +238,8 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
           </div>
         )}
         {schemes.length > 0 && (
-          <div className="ll-pc-saved" role="group" aria-label="Saved patterns">
-            <span className="ll-meta">Saved</span>
+          <details className="ll-pc-more">
+            <summary>Saved patterns<span className="ll-meta">{schemes.length}</span></summary>
             <div className="ll-pc-saved-grid">
               {schemes.map((scheme) => {
                 const saved = patternFromScheme(scheme);
@@ -256,20 +257,21 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
                         </span>
                       )}
                     </button>
-                    {saved && (
-                      <button className="lv-icon-button" type="button" aria-label={`Edit ${scheme.name}`} title="Edit on the keyboard"
-                        onClick={() => { setPattern(expand(saved)); motion.load(effectsFromScheme(scheme)); }}>
-                        <Pencil size={13} />
+                    <Menu label={`More for ${scheme.name}`}>
+                      {saved && (
+                        <button type="button" onClick={() => { setPattern(expand(saved)); motion.load(effectsFromScheme(scheme)); }}>
+                          <Pencil size={15} /> Edit on the {keyboard ? "keyboard" : "device"}
+                        </button>
+                      )}
+                      <button className="ll-menu-danger" type="button" onClick={() => remove(scheme)}>
+                        <Trash2 size={15} /> Delete
                       </button>
-                    )}
-                    <button className="lv-icon-button ll-pc-saved-delete" type="button" aria-label={`Delete ${scheme.name}`} title="Delete" onClick={() => remove(scheme)}>
-                      <Trash2 size={13} />
-                    </button>
+                    </Menu>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </details>
         )}
         <details className="ll-pc-more">
           <summary>Shortcut keys and hotkeys</summary>
@@ -324,7 +326,7 @@ function LedEditor({ light, dashboard, settings }: { light: Light; dashboard: Da
           </div>
         </div>
 
-        <details className="ll-pc-fold" open={Boolean(motion.effect)}>
+        <details className="ll-pc-fold">
           <summary>Effect<span className="ll-meta">{motion.effect ? motion.effect.type : "none"}</span></summary>
           <MotionControls pattern={pattern} groups={groups} motion={motion} keyboard={keyboard} />
         </details>
@@ -351,13 +353,29 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
     remember(PC_DEVICE, String(id));
   };
 
+  const hasFans = useHasFans();
+  const views = [
+    { id: "lights" as const, label: "Lights" },
+    ...(wallpaperHosts(dashboard.lights).length ? [{ id: "wallpaper" as const, label: "Wallpaper" }] : []),
+    ...(hasFans ? [{ id: "fans" as const, label: "Fans" }] : []),
+    ...(pcLights.length || hasFans ? [{ id: "software" as const, label: "Software" }] : []),
+  ];
+  const [view, setView] = useView("ll-pc-view", views, ["lights", "wallpaper", "fans", "software"]);
+
   return (
     <section className="ll-pc" aria-label="PC">
-      <PcSoftware dashboard={dashboard} />
-      <DesktopWallpaperPanel dashboard={dashboard} settings={settings} />
-      {pcLights.length ? (
+      {views.length > 1 && <Views label="Show" views={views} view={view} onChoose={setView} />}
+      {view === "wallpaper" && <DesktopWallpaperPanel dashboard={dashboard} settings={settings} />}
+      {view === "fans" && (
         <>
-          <div className="ll-pc-top">
+          <FanModes />
+          <FanSpeeds />
+        </>
+      )}
+      {view === "software" && <PcSoftware dashboard={dashboard} />}
+      {view === "lights" && (pcLights.length ? (
+        <>
+          <PcSoftware dashboard={dashboard} troubleOnly />
           <div className="ll-pc-devices" role="group" aria-label="PC devices">
             {pcLights.map((item) => {
               const Icon = item.protocol === "icue" ? (/mouse/i.test(`${item.name} ${item.device}`) ? MousePointer2 : Keyboard) : Monitor;
@@ -373,17 +391,14 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
               );
             })}
           </div>
-          <FanModes />
-          </div>
-          <FanSpeeds />
           <LedEditor light={light} dashboard={dashboard} settings={settings} key={light.id} />
         </>
       ) : (
         <>
-          <p className="lv-alert">No PC lights yet. Add your keyboard, mouse, or motherboard under Devices, with Find PC devices.</p>
+          <p className="lv-alert">No PC lights yet. Add your keyboard, mouse, or motherboard under Devices, Setup.</p>
           <ShortcutsSection dashboard={dashboard} painted={[]} />
         </>
-      )}
+      ))}
     </section>
   );
 }

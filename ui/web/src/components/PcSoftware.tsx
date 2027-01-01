@@ -84,7 +84,7 @@ function FindPc() {
 }
 
 /** One PC's programs, or one card when nothing on it answers; ``hasBridge`` (a PC light or fan mode goes through its iCUE bridge) offers Restart bridge and Restart OpenRGB, which goes through the bridge. */
-function PcRow({ host, fans, fansLoading, hasBridge }: { host: string; fans?: FanPc; fansLoading: boolean; hasBridge: boolean }) {
+function PcRow({ host, fans, fansLoading, hasBridge, troubleOnly }: { host: string; fans?: FanPc; fansLoading: boolean; hasBridge: boolean; troubleOnly?: boolean }) {
   // The same check as Add lights: OpenRGB's server and the iCUE bridge, each with the devices it offers.
   const scan = useQuery({ queryKey: ["pc-software", host], queryFn: () => lumia.discoverPc(host), staleTime: 60_000, retry: 0,
     // While the PC is silent, keep checking, so turning it on is noticed.
@@ -112,6 +112,7 @@ function PcRow({ host, fans, fansLoading, hasBridge }: { host: string; fans?: Fa
     );
   }
 
+  if (troubleOnly) return null;
   return (
     <div className="ll-software-row">
       <span className="ll-now-label ll-software-host">PC {host}</span>
@@ -124,12 +125,18 @@ function PcRow({ host, fans, fansLoading, hasBridge }: { host: string; fans?: Fa
   );
 }
 
-export function PcSoftware({ dashboard }: { dashboard: Dashboard }) {
+/** The PC tab's Software view; ``troubleOnly`` shows just a PC that does not answer, above its lights. */
+export function PcSoftware({ dashboard, troubleOnly }: { dashboard: Dashboard; troubleOnly?: boolean }) {
   const fans = useFans();
   const hosts = [...new Set([...dashboard.lights.filter(isPcLight).map((light) => light.ip_address), ...(fans.data?.pcs ?? []).map((pc) => pc.host)])];
   if (!hosts.length) return null;
   // The PCs whose lights or fans go through an iCUE bridge, the ones Restart bridge reaches.
   const bridgeHosts = new Set([...dashboard.lights.filter((light) => light.protocol === "icue").map((light) => light.ip_address), ...(fans.data?.pcs ?? []).map((pc) => pc.host)]);
+  const rows = hosts.map((host) => (
+    <PcRow host={host} fans={fans.data?.pcs.find((pc) => pc.host === host)} fansLoading={fans.isLoading} key={host}
+      hasBridge={bridgeHosts.has(host)} troubleOnly={troubleOnly} />
+  ));
+  if (troubleOnly) return <div className="ll-pc-trouble">{rows}</div>;
   return (
     <section className="ll-software-panel" aria-label="Software on the PC">
       <div className="ll-software-head">
@@ -138,10 +145,7 @@ export function PcSoftware({ dashboard }: { dashboard: Dashboard }) {
           Setup guide
         </a>
       </div>
-      {hosts.map((host) => (
-        <PcRow host={host} fans={fans.data?.pcs.find((pc) => pc.host === host)} fansLoading={fans.isLoading} key={host}
-          hasBridge={bridgeHosts.has(host)} />
-      ))}
+      {rows}
     </section>
   );
 }

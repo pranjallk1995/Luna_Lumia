@@ -6,11 +6,12 @@ import { useState } from "react";
 import { lumia, useAct, type Collection, type Dashboard, type Light, type Settings } from "../api";
 import { hasOwnPicture, imageStyle, lightState, roomOf } from "../dashboard";
 import { PictureActions } from "./AddPicture";
-import { NameEditor, SectionHead } from "./controls";
+import { NameEditor } from "./controls";
 import { AddLights, DeleteLight, FindMoved, lastSeen } from "./LightsTab";
 import { CreateDialog, EditLights } from "./RoomsTab";
 import { LocationDialog } from "./SchedulesTab";
 import { useToast } from "./Toasts";
+import { Menu, useView, Views } from "./Views";
 
 type TabProps = { dashboard: Dashboard; settings: Settings };
 
@@ -45,27 +46,20 @@ function PlaceCard({ collection, dashboard, settings }: TabProps & { collection:
 
   return (
     <article className="ll-place">
-      <div className="ll-place-picture" style={imageStyle(collection.effective_image_url)}>
-        <span className="ll-place-note">{own ? "Your picture" : collection.effective_image_url ? "Default picture" : "No picture"}</span>
+      <span className="ll-light-thumb" style={imageStyle(collection.effective_image_url)} aria-hidden="true" />
+      <div className="ll-light-who">
+        <NameEditor name={collection.name} entity={kind === "room" ? "Room" : "Group"} maxChars={settings.name_max_chars} onRename={(name) => act(() => lumia.update(`${kind}s`, id, { name }))} />
+        <span className="ll-now-label">{plural(collection.light_ids.length, "light")}</span>
+      </div>
+      <Menu label={`More for ${collection.name}`}>
+        <button type="button" onClick={() => setEditing(true)}>
+          <ListChecks size={15} /> Choose its lights
+        </button>
         <PictureActions kind={kind} id={id} name={collection.name} settings={settings} own={own} />
-      </div>
-      <div className="ll-place-body">
-        <div className="ll-place-name">
-          <NameEditor name={collection.name} entity={kind === "room" ? "Room" : "Group"} maxChars={settings.name_max_chars} onRename={(name) => act(() => lumia.update(`${kind}s`, id, { name }))} />
-          <span className="ll-now-label">
-            {kind === "room" ? "Room" : "Group"} · {plural(collection.light_ids.length, "light")}
-          </span>
-        </div>
-        <div className="ll-place-actions">
-          <button className="lv-button ll-small-button" type="button" onClick={() => setEditing(true)}>
-            <ListChecks size={15} />
-            Lights
-          </button>
-          <button className="lv-icon-button" type="button" aria-label={`Delete ${collection.name}`} title="Delete" onClick={remove}>
-            <Trash2 size={16} />
-          </button>
-        </div>
-      </div>
+        <button className="ll-menu-danger" type="button" onClick={remove}>
+          <Trash2 size={15} /> Delete
+        </button>
+      </Menu>
       {editing && <EditLights collection={collection} dashboard={dashboard} onClose={() => setEditing(false)} />}
     </article>
   );
@@ -89,46 +83,32 @@ function LightRow({ light, dashboard, settings }: TabProps & { light: Light }) {
     }, `Could not move ${light.name}.`);
 
   return (
-    <tr className={state === "offline" ? "ll-row-offline" : undefined}>
-      <td>
-        <span className="ll-light-cell">
-          <span className="ll-light-thumb" style={imageStyle(picture)} aria-hidden="true" />
-          <span className="ll-light-who">
-            <NameEditor name={light.name} entity="Light" maxChars={settings.name_max_chars} onRename={(name) => act(() => lumia.renameLight(light.id, name, own))} />
-            <span className="ll-now-label">{own ? "Its own picture" : picture ? "Its room's picture" : "No picture"}</span>
-          </span>
-        </span>
-      </td>
-      <td>
-        <select className="lv-select ll-room-select" aria-label={`Room of ${light.name}`} value={room?.id ?? ""} onChange={(event) => move(event.target.value)}>
-          <option value="">No room</option>
-          {dashboard.rooms.map((option) => (
-            <option value={option.id} key={option.id}>
-              {option.name}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td>
-        {kind}
-        <span className="ll-now-label ll-block-label">{address}</span>
-      </td>
-      <td>
-        <span className={`ll-status ll-status-${state}`}>
-          <span aria-hidden="true" />
-          {state === "offline" ? `Offline${seen ? ` · seen ${seen}` : ""}` : state === "on" ? "On" : "Off"}
-        </span>
-      </td>
-      <td>
-        <span className="ll-row-actions">
-          <PictureActions kind="light" id={light.id} name={light.name} settings={settings} own={own} />
-          <button className="lv-icon-button" type="button" aria-label={`Delete ${light.name}`} title="Delete" onClick={() => setDeleting(true)}>
-            <Trash2 size={16} />
-          </button>
-        </span>
-        {deleting && <DeleteLight light={light} room={room?.name} onClose={() => setDeleting(false)} />}
-      </td>
-    </tr>
+    <li className={state === "offline" ? "ll-device ll-row-offline" : "ll-device"}>
+      <span className="ll-light-thumb" style={imageStyle(picture)} aria-hidden="true" />
+      <div className="ll-light-who">
+        <NameEditor name={light.name} entity="Light" maxChars={settings.name_max_chars} onRename={(name) => act(() => lumia.renameLight(light.id, name, own))} />
+        <span className="ll-now-label ll-truncate" title={kind}>{kind}</span>
+      </div>
+      <span className={`ll-status ll-status-${state}`}>
+        <span aria-hidden="true" />
+        {state === "offline" ? `Offline${seen ? ` · seen ${seen}` : ""}` : state === "on" ? "On" : "Off"}
+      </span>
+      <select className="lv-select ll-room-select" aria-label={`Room of ${light.name}`} value={room?.id ?? ""} onChange={(event) => move(event.target.value)}>
+        <option value="">No room</option>
+        {dashboard.rooms.map((option) => (
+          <option value={option.id} key={option.id}>
+            {option.name}
+          </option>
+        ))}
+      </select>
+      <Menu label={`More for ${light.name}`} note={address}>
+        <PictureActions kind="light" id={light.id} name={light.name} settings={settings} own={own} />
+        <button className="ll-menu-danger" type="button" onClick={() => setDeleting(true)}>
+          <Trash2 size={15} /> Delete
+        </button>
+      </Menu>
+      {deleting && <DeleteLight light={light} room={room?.name} onClose={() => setDeleting(false)} />}
+    </li>
   );
 }
 
@@ -143,104 +123,117 @@ export function DevicesTab({ dashboard, settings }: TabProps) {
   const free = lights.filter((light) => !roomOf(dashboard, light.id));
   const roomName = (light: Light) => roomOf(dashboard, light.id)?.name ?? "￿";
   const sorted = [...lights].sort((a, b) => roomName(a).localeCompare(roomName(b)) || a.name.localeCompare(b.name));
-  const places = [...dashboard.rooms, ...dashboard.groups];
+  const views = [
+    { id: "lights" as const, label: "Lights", count: lights.length },
+    { id: "places" as const, label: "Rooms and groups", count: dashboard.rooms.length + dashboard.groups.length },
+    { id: "setup" as const, label: "Setup" },
+  ];
+  const [view, setView] = useView("ll-devices-view", views);
 
   return (
     <>
-      <section className="ll-now ll-setup" aria-label="Setup">
-        <div className="ll-now-cell">
-          <Lightbulb size={20} className="ll-now-icon" aria-hidden="true" />
-          <span className="ll-now-text">
-            <span className="ll-now-label">Lights</span>
-            <strong>
-              {lights.length} added{offline ? ` · ${offline} offline` : ""}
-            </strong>
-          </span>
-          <button className="lv-button lv-button-primary ll-small-button" type="button" onClick={() => setAdding(true)}>
-            <CirclePlus size={15} />
-            Add
+      <Views label="Show" views={views} view={view} onChoose={setView}>
+        {view === "lights" && (
+          <button className="lv-button lv-button-primary" type="button" onClick={() => setAdding(true)}>
+            <CirclePlus size={17} />
+            Add lights
           </button>
-        </div>
-        <div className="ll-now-cell">
-          <Radar size={20} className="ll-now-icon" aria-hidden="true" />
-          <span className="ll-now-text">
-            <span className="ll-now-label">After a router restart</span>
-            <strong>Lights at new addresses</strong>
-          </span>
-          {lights.length > 0 && <FindMoved dashboard={dashboard} settings={settings} />}
-        </div>
-        <div className="ll-now-cell">
-          <Cpu size={20} className="ll-now-icon" aria-hidden="true" />
-          <span className="ll-now-text">
-            <span className="ll-now-label">PC</span>
-            <strong>{pc.length ? `${plural(pc.length, "device")} · ${pcSources.join(", ")}` : "No PC lights"}</strong>
-          </span>
-          <button className="lv-button ll-small-button" type="button" onClick={() => setAdding(true)}>
-            Find
-          </button>
-        </div>
-        <div className="ll-now-cell">
-          <MapPin size={20} className="ll-now-icon" aria-hidden="true" />
-          <span className="ll-now-text">
-            <span className="ll-now-label">Location, for sunrise and weather</span>
-            <strong className="ll-truncate">{dashboard.location?.name ?? "Not set"}</strong>
-          </span>
-          <button className="lv-button ll-small-button" type="button" onClick={() => setLocating(true)}>
-            {dashboard.location ? "Change" : "Set"}
-          </button>
-        </div>
-      </section>
+        )}
+        {view === "places" && (
+          <>
+            <button className="lv-button" type="button" disabled={!free.length} title={free.length ? undefined : "Every light is already in a room"} onClick={() => setCreating("room")}>
+              <Plus size={17} />
+              New room
+            </button>
+            <button className="lv-button" type="button" disabled={!lights.length} onClick={() => setCreating("group")}>
+              <Plus size={17} />
+              New group
+            </button>
+          </>
+        )}
+      </Views>
 
-      <section className="ll-block" aria-labelledby="places-title">
-        <SectionHead title="Rooms and groups" count={places.length} id="places-title">
-          <button className="lv-button" type="button" disabled={!free.length} title={free.length ? undefined : "Every light is already in a room"} onClick={() => setCreating("room")}>
-            <Plus size={17} />
-            New room
-          </button>
-          <button className="lv-button" type="button" disabled={!lights.length} onClick={() => setCreating("group")}>
-            <Plus size={17} />
-            New group
-          </button>
-        </SectionHead>
-        {places.length ? (
-          <div className="ll-places">
-            {places.map((collection) => (
-              <PlaceCard collection={collection} dashboard={dashboard} settings={settings} key={collection.id} />
+      {view === "lights" &&
+        (lights.length ? (
+          <ul className="ll-devices" aria-label="Lights">
+            {sorted.map((light) => (
+              <LightRow light={light} dashboard={dashboard} settings={settings} key={light.id} />
             ))}
-          </div>
+          </ul>
         ) : (
-          <p className="lv-caption">No rooms yet. A room holds the lights in one place; a group gathers lights from several, such as everything for a movie.</p>
-        )}
-      </section>
+          <p className="lv-alert">No lights yet. Use Add lights to scan your network.</p>
+        ))}
 
-      <section className="ll-block" aria-labelledby="device-lights-title">
-        <SectionHead title="Lights" count={lights.length} id="device-lights-title" />
-        {lights.length ? (
-          <div className="lv-table-scroll ll-lights-table">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">Light</th>
-                  <th scope="col">Room</th>
-                  <th scope="col">Kind and address</th>
-                  <th scope="col">Status</th>
-                  <th scope="col">
-                    <span className="ll-sr">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {sorted.map((light) => (
-                  <LightRow light={light} dashboard={dashboard} settings={settings} key={light.id} />
+      {view === "places" &&
+        (
+          [
+            ["Rooms", dashboard.rooms, "No rooms yet. A room holds the lights in one place."],
+            ["Groups", dashboard.groups, "No groups yet. A group gathers lights from several rooms, such as everything for a movie."],
+          ] as const
+        ).map(([title, places, none]) => (
+          <section className="ll-scheme-group" aria-label={title} key={title}>
+            <div className="ll-scheme-group-title">
+              <h3>
+                {title} <span className="ll-count">{places.length}</span>
+              </h3>
+            </div>
+            {places.length ? (
+              <div className="ll-places">
+                {places.map((collection) => (
+                  <PlaceCard collection={collection} dashboard={dashboard} settings={settings} key={collection.id} />
                 ))}
-              </tbody>
-            </table>
+              </div>
+            ) : (
+              <p className="lv-caption">{none}</p>
+            )}
+          </section>
+        ))}
+
+      {view === "setup" && (
+        <section className="ll-setup" aria-label="Setup">
+          <div className="ll-setup-row">
+            <Lightbulb size={20} className="ll-now-icon" aria-hidden="true" />
+            <span className="ll-now-text">
+              <span className="ll-now-label">Lights</span>
+              <strong>
+                {lights.length} added{offline ? ` · ${offline} offline` : ""}
+              </strong>
+            </span>
+            <button className="lv-button lv-button-primary ll-small-button" type="button" onClick={() => setAdding(true)}>
+              <CirclePlus size={15} />
+              Add
+            </button>
           </div>
-        ) : (
-          <p className="lv-alert">No lights yet. Use Add to scan your network.</p>
-        )}
-        <p className="lv-caption">A light without its own picture shows its room's. Default image goes back to the picture Lumia picks from the name.</p>
-      </section>
+          <div className="ll-setup-row">
+            <Radar size={20} className="ll-now-icon" aria-hidden="true" />
+            <span className="ll-now-text">
+              <span className="ll-now-label">After a router restart</span>
+              <strong>Lights at new addresses</strong>
+            </span>
+            {lights.length > 0 && <FindMoved dashboard={dashboard} settings={settings} />}
+          </div>
+          <div className="ll-setup-row">
+            <Cpu size={20} className="ll-now-icon" aria-hidden="true" />
+            <span className="ll-now-text">
+              <span className="ll-now-label">PC</span>
+              <strong>{pc.length ? `${plural(pc.length, "device")} · ${pcSources.join(", ")}` : "No PC lights"}</strong>
+            </span>
+            <button className="lv-button ll-small-button" type="button" onClick={() => setAdding(true)}>
+              Find
+            </button>
+          </div>
+          <div className="ll-setup-row">
+            <MapPin size={20} className="ll-now-icon" aria-hidden="true" />
+            <span className="ll-now-text">
+              <span className="ll-now-label">Location, for sunrise and weather</span>
+              <strong className="ll-truncate">{dashboard.location?.name ?? "Not set"}</strong>
+            </span>
+            <button className="lv-button ll-small-button" type="button" onClick={() => setLocating(true)}>
+              {dashboard.location ? "Change" : "Set"}
+            </button>
+          </div>
+        </section>
+      )}
 
       {adding && <AddLights dashboard={dashboard} settings={settings} onClose={() => setAdding(false)} />}
       {creating && <CreateDialog kind={creating} dashboard={dashboard} settings={settings} onClose={() => setCreating(null)} />}

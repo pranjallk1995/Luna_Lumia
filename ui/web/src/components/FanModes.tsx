@@ -12,8 +12,8 @@ const FAN_MODES: { mode: FanMode; label: string; Icon: typeof Fan }[] = [
   { mode: "full speed", label: "Full", Icon: Zap },
 ];
 
-/** The PC's fan mode, switched through FanControl; hidden until a PC's bridge has fan control. */
-export function FanModes({ compact = false }: { compact?: boolean }) {
+/** The PC whose fans Lumia switches, what is wrong with them if anything, and the switch itself; null until a PC's bridge has fan control. */
+function useFanMode() {
   const fans = useFans();
   const act = useAct();
   const [busy, setBusy] = useState<FanMode | null>(null);
@@ -21,29 +21,72 @@ export function FanModes({ compact = false }: { compact?: boolean }) {
   const pc = pcs.find((item) => !item.error) ?? pcs[0];
   if (!pc || (pc.error && /no fan modes/i.test(pc.error))) return null;
   const problem = pc.error ?? (!pc.running ? "The fan helper on the PC is not running: sign out and in again, or run install_fans.ps1 as admin." : null);
-  const choose = async (mode: FanMode, label: string) => {
+  const choose = async (mode: FanMode) => {
     setBusy(mode);
-    await act(() => lumia.setFans(mode), `Could not switch the fans to ${label}.`);
+    await act(() => lumia.setFans(mode), `Could not switch the fans to ${FAN_MODES.find((item) => item.mode === mode)?.label}.`);
     await fans.refetch();
     setBusy(null);
   };
+  return { pc, problem, busy, choose };
+}
+
+/** Whether a PC has fan modes to show at all. */
+export function useHasFans(): boolean {
+  return (useFans().data?.pcs ?? []).some((pc) => !pc.error || !/no fan modes/i.test(pc.error));
+}
+
+function FanProblem({ problem }: { problem: string | null }) {
+  if (!problem) return null;
   return (
-    <div className={compact ? "ll-pc-fans ll-pc-fans-compact" : "ll-pc-fans"} role="group" aria-label="PC fan mode">
-      {!compact && <span className="ll-pc-fans-label"><Fan size={15} aria-hidden="true" /> Fans</span>}
+    <>
+      <span className="ll-pc-fans-problem" title={problem} role="note" aria-label={problem}><AlertTriangle size={14} aria-hidden="true" /></span>
+      {bridgeTrouble(problem) && <RestartBridge compact />}
+    </>
+  );
+}
+
+/** The PC's fan mode, switched through FanControl. */
+export function FanModes() {
+  const fans = useFanMode();
+  if (!fans) return null;
+  const { pc, problem, busy, choose } = fans;
+  return (
+    <div className="ll-pc-fans" role="group" aria-label="PC fan mode">
       {FAN_MODES.map(({ mode, label, Icon }) => {
         const ready = pc.ready.includes(mode);
         const on = pc.mode === mode;
         return (
           <button className={on ? "ll-pc-fan ll-pc-fan-on" : "ll-pc-fan"} type="button" key={mode} aria-pressed={on} disabled={!ready || busy !== null}
-            title={ready ? `Fans to ${label}` : `Save a "Lumia ${label}" configuration in FanControl first`} onClick={() => choose(mode, label)}>
+            title={ready ? `Fans to ${label}` : `Save a "Lumia ${label}" configuration in FanControl first`} onClick={() => choose(mode)}>
             <Icon size={14} className={busy === mode ? "ll-spin" : undefined} aria-hidden="true" />
-            {compact ? <span className="ll-pc-fan-name">{label}</span> : label}
+            {label}
           </button>
         );
       })}
-      {problem && <span className="ll-pc-fans-problem" title={problem} role="note" aria-label={problem}><AlertTriangle size={14} aria-hidden="true" /></span>}
-      {problem && bridgeTrouble(problem) && <RestartBridge compact />}
+      <FanProblem problem={problem} />
     </div>
+  );
+}
+
+/** The same switch as one small menu, for Home's Now strip. */
+export function FanSelect() {
+  const fans = useFanMode();
+  if (!fans) return null;
+  const { pc, problem, busy, choose } = fans;
+  const known = FAN_MODES.some(({ mode }) => mode === pc.mode);
+  return (
+    <span className="ll-fan-select">
+      <Fan size={15} className={busy ? "ll-spin" : undefined} aria-hidden="true" />
+      <select aria-label="PC fan mode" title="PC fans" value={busy ?? (known ? pc.mode ?? "" : "")} disabled={busy !== null} onChange={(event) => choose(event.target.value as FanMode)}>
+        {!known && <option value="" disabled>Fans</option>}
+        {FAN_MODES.map(({ mode, label }) => (
+          <option value={mode} key={mode} disabled={!pc.ready.includes(mode)}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <FanProblem problem={problem} />
+    </span>
   );
 }
 
@@ -110,10 +153,7 @@ export function FanSpeeds() {
   };
   const everyFan = (value: number) => apply(Object.fromEntries(pc.fans!.map((fan) => [fan.id, value])));
   return (
-    <details className="ll-pc-more ll-fan-speeds">
-      <summary>
-        Fan speeds <span className="ll-fan-mode-tag"><current.Icon size={13} aria-hidden="true" /> {current.label}</span>
-      </summary>
+    <section className="ll-fan-speeds" aria-label={`Fan speeds in ${current.label}`}>
       <div className="ll-fan-all">
         <div className="ll-fan-all-head">
           <strong>All fans</strong>
@@ -136,7 +176,7 @@ export function FanSpeeds() {
       <p className="lv-caption ll-fan-note">
         Changes are kept as {current.label}'s speeds. No fan goes below {floor}%, so none stops; the graphics card's fans stay with its driver.
       </p>
-    </details>
+    </section>
   );
 }
 

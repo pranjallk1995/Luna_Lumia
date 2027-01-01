@@ -960,21 +960,6 @@ a {
   margin: 0;
 }
 
-.ll-details summary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  cursor: pointer;
-}
-
-.ll-details[open] summary {
-  margin-bottom: 0.75rem;
-}
-
-.ll-details .lv-caption {
-  margin: 0 0 0.75rem;
-}
-
 /* Shared pieces */
 
 .ll-sr {
@@ -1036,14 +1021,6 @@ a {
   border: 1px solid var(--lv-border);
   border-radius: 12px;
   background: var(--lv-surface);
-}
-
-.ll-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--lv-muted);
-  font-size: var(--luna-text-small);
 }
 
 .ll-bad {
@@ -1143,50 +1120,6 @@ a {
 
 /* Lights */
 
-.ll-house {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr);
-  gap: 0.65rem;
-  margin-bottom: 1.5rem;
-}
-
-.ll-house-count {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.3rem;
-}
-
-.ll-house-count strong {
-  font-size: 2.1rem;
-  line-height: 1.05;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
-}
-
-.ll-house-count strong small {
-  color: var(--lv-muted);
-  font-size: 0.85rem;
-  font-weight: 400;
-  letter-spacing: 0;
-}
-
-.ll-dots {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.25rem;
-}
-
-.ll-house-controls {
-  display: grid;
-  gap: 0.6rem;
-}
-
-.ll-house-controls .lv-caption {
-  margin: 0;
-}
-
 .ll-row {
   display: grid;
   grid-template-columns: 7rem minmax(0, 1fr);
@@ -1207,12 +1140,6 @@ a {
 
 .ll-light-offline {
   border-style: dashed;
-}
-
-.ll-light-top {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
 }
 
 .ll-light-name {
@@ -1678,31 +1605,9 @@ a {
   font-size: var(--luna-text-small);
 }
 
-.ll-schedule-side {
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
 .ll-schedule-paused .ll-clock,
 .ll-schedule-paused .ll-schedule-main strong {
   color: var(--lv-muted);
-}
-
-.ll-form-2-1 {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: 0.75rem;
-}
-
-.ll-form-1-2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-  gap: 0.75rem;
-}
-
-.ll-align-end {
-  align-items: end;
 }
 
 /* Match the wide page used by the other Luna dashboards. */
@@ -1712,16 +1617,8 @@ a {
   }
 }
 
-@media (max-width: 960px) {
-  .ll-house {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 700px) {
-  .ll-grid,
-  .ll-form-2-1,
-  .ll-form-1-2 {
+  .ll-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -1750,11 +1647,6 @@ a {
 
   .ll-schedule {
     grid-template-columns: 4.6rem minmax(0, 1fr);
-  }
-
-  .ll-schedule-side {
-    grid-column: 1 / -1;
-    justify-content: flex-end;
   }
 
   .ll-clock {
@@ -1790,10 +1682,6 @@ a {
 .ll-collection-body > .ll-link-button { justify-self: start; }
 
 /* PC tab: a keyboard drawn by its keys' places, and case parts as rows of LEDs, painted with a brush */
-.ll-pc-list { display: grid; gap: 1rem; }
-.ll-pc-card { display: grid; gap: 0.8rem; }
-.ll-pc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.3rem 1rem; }
-.ll-pc-head h3 { display: inline-flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.95rem; }
 .ll-pc-surface { display: block; width: 100%; overflow: visible; user-select: none; touch-action: none; border-radius: 0.6rem; background: #0b0b0b; }
 .ll-pc-keyboard { aspect-ratio: auto; max-height: 34rem; }
 .ll-pc-strip { height: 5.5rem; padding: 0.9rem 1rem; }
@@ -1803,12 +1691,9 @@ a {
 .ll-pc-led:hover .ll-pc-cap, .ll-pc-led:hover circle { stroke: #fff; stroke-width: 0.5; }
 .ll-pc-strip .ll-pc-led:hover circle { stroke-width: 0.12; }
 .ll-pc-label { pointer-events: none; font-weight: 600; letter-spacing: 0.02em; }
-.ll-pc-tools { display: grid; gap: 0.6rem; }
-.ll-pc-brush, .ll-pc-groups, .ll-pc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
-.ll-pc-brush .lv-button, .ll-pc-groups .lv-button, .ll-pc-row .lv-button { display: inline-flex; align-items: center; gap: 0.35rem; }
+.ll-pc-brush, .ll-pc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
+.ll-pc-brush .lv-button, .ll-pc-row .lv-button { display: inline-flex; align-items: center; gap: 0.35rem; }
 .ll-pc-field { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--lv-muted); font-size: var(--luna-text-small); }
-.ll-pc-on { border-color: var(--lv-strong); background: var(--lv-control-hover); }
-.ll-pc-scheme { display: inline-flex; align-items: center; gap: 0.2rem; }
 .ll-pc-row .lv-input { flex: 1 1 12rem; }
 
 /* Phones: the tabs move to a bar along the bottom, within thumb reach; see UI_STYLE_GUIDE.md, Phone layout */
@@ -1893,8 +1778,7 @@ a {
 .ll-now { display: flex; flex-wrap: wrap; gap: 1px; margin-bottom: 1.25rem; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-border); }
 .ll-now-cell { display: flex; align-items: center; gap: 0.75rem; flex: 1 1 14rem; min-width: 0; padding: 0.8rem 0.95rem; background: #171717; }
 .ll-now-playing { flex-basis: 19rem; }
-.ll-now-next, .ll-now-autos { flex-basis: 17rem; }
-.ll-now-fans { flex-basis: 22rem; }
+.ll-now-next { flex-basis: 17rem; }
 .ll-now-title { display: flex; align-items: baseline; gap: 0.4rem; min-width: 0; }
 .ll-now-more { flex: none; color: var(--lv-muted); font-size: var(--luna-text-small); font-weight: 500; }
 .ll-now-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
@@ -1903,7 +1787,6 @@ a {
 .ll-now-icon { flex: none; color: var(--lv-muted); }
 .ll-now-swatch { display: flex; flex: none; width: 2.6rem; height: 2.6rem; overflow: hidden; border-radius: 0.5rem; background: #222222; }
 .ll-now-swatch i, .ll-pick-strip i { display: block; flex-basis: 0; min-width: 2px; }
-.ll-now-autos { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.4rem; }
 .ll-power { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--lv-border); border-radius: 50%; background: var(--lv-control); cursor: pointer; }
 .ll-power-on { border-color: var(--ll-lit); background: rgba(255, 190, 85, 0.18); color: var(--ll-lit); }
 .ll-power:disabled { opacity: 0.45; cursor: not-allowed; }
@@ -1932,7 +1815,6 @@ a {
 .ll-tile-switch { position: absolute; top: 0.65rem; right: 0.75rem; }
 .ll-tile-check { position: absolute; right: 0.7rem; bottom: 0.6rem; width: 1.2rem; height: 1.2rem; border-radius: 50%; background: var(--lv-accent); pointer-events: none; }
 .ll-tile-check::after { content: ""; position: absolute; top: 0.24rem; left: 0.4rem; width: 0.35rem; height: 0.6rem; border: solid #111111; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-.ll-home-others { margin-top: 1.1rem; }
 .ll-light-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; }
 .ll-light-chip { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding-right: 0.75rem; border: 1px solid var(--lv-border); border-radius: 10px; background: #151515; }
 .ll-light-chip-on { background: #191919; }
@@ -1943,10 +1825,6 @@ a {
 .ll-light-chip-text > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ll-group-chip .ll-light-chip-select { min-height: 3.1rem; }
 .ll-group-chip-line { display: flex; align-items: center; gap: 0.45rem; min-width: 0; }
-.ll-tiles-small .ll-tile { min-height: 6.5rem; }
-.ll-home-groups { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; margin-top: 1.1rem; }
-.ll-home-groups h2 { margin: 0 0.4rem 0 0; font-size: 1.05rem; font-weight: 650; }
-.ll-group-pick { min-height: 2.4rem; padding: 0.3rem 0.9rem; font-size: var(--luna-text-body); }
 
 .ll-dock { position: sticky; top: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); flex: 1 1 20rem; gap: 1rem; max-width: 26rem; min-width: 0; box-sizing: border-box; padding: 1rem; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-surface); }
 .ll-dock-head { display: flex; align-items: flex-start; gap: 0.5rem; }
@@ -1977,7 +1855,6 @@ a {
   .ll-now-cell { flex-wrap: wrap; gap: 0.5rem; padding: 0.7rem; }
   .ll-now-cell .ll-now-icon, .ll-now-swatch { display: none; }
   .ll-now-cell .ll-power { width: 2.4rem; height: 2.4rem; }
-  .ll-now-autos { grid-column: 1 / -1; flex-direction: row; align-items: center; }
   .ll-now-next { grid-column: 1 / -1; }
   .ll-dock:not(.ll-dock-open):not(.ll-dock-chosen) .ll-dock-quick { display: none; }
   .ll-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; }
@@ -1986,7 +1863,6 @@ a {
   .ll-tile-foot .ll-truncate { display: none; }
   .ll-home-main { padding-bottom: 4.5rem; }
   .ll-home-main:has(+ .ll-dock-chosen) { padding-bottom: 9rem; }
-  .ll-tiles-small .ll-tile { min-height: 5.5rem; }
   .ll-dock { position: fixed; z-index: 20; top: auto; right: 0; bottom: calc(3.95rem + env(safe-area-inset-bottom)); left: 0; max-width: none; max-height: calc(80vh - 4rem); overflow-y: auto; gap: 0.75rem; padding: 0.75rem 16px 0.9rem; border-width: 1px 0 0; border-radius: 18px 18px 0 0; background: #1b1b1b; box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6); }
   .ll-dock-toggle { cursor: pointer; }
   .ll-dock-chevron { display: block; position: absolute; top: 0.85rem; right: 3.4rem; color: var(--lv-muted); transform: rotate(180deg); transition: transform 150ms ease; }
@@ -1998,7 +1874,6 @@ a {
 /* Tabs redesign: a main column with a side panel (Schemes, Schedules), schedule rows and their editor, and the Devices setup */
 .ll-split { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1.1rem; margin-bottom: 1.5rem; }
 .ll-split-main { flex: 999 1 34rem; min-width: 0; }
-.ll-split-side { display: grid; flex: 1 1 20rem; gap: 0.9rem; max-width: 26rem; }
 .ll-split-panel { position: sticky; top: 1rem; display: grid; flex: 1 1 20rem; gap: 0.9rem; max-width: 26rem; padding: 1rem; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-surface); }
 .ll-panel-head { display: flex; flex-direction: column; }
 .ll-panel-head strong { overflow: hidden; font-size: 1.02rem; font-weight: 650; white-space: nowrap; text-overflow: ellipsis; }
@@ -2075,8 +1950,6 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-scheme-card-name { display: flex; flex-direction: column; min-width: 0; }
 .ll-scheme-card-name strong { font-size: 0.95rem; font-weight: 650; }
 /* The actions line up with the scheme's name, not between its two lines. */
-.ll-scheme-card-actions { display: flex; flex: none; align-self: flex-start; align-items: center; gap: 0.1rem; margin-top: -0.2rem; }
-.ll-playing-on { color: var(--ll-lit); font-size: var(--luna-text-small); }
 .ll-auto-card { display: grid; gap: 0.7rem; padding: 1rem; border: 1px solid var(--lv-border); border-radius: 12px; background: var(--lv-surface); }
 .ll-auto-card-head { display: flex; align-items: center; gap: 0.7rem; }
 .ll-auto-card-head > svg { flex: none; color: var(--lv-muted); }
@@ -2095,37 +1968,21 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-setup .ll-now-cell { flex-wrap: wrap; }
 .ll-setup .ll-now-text { flex: 1 1 8rem; }
 .ll-setup .ll-now-cell .lv-button { flex: none; }
-.ll-row-actions .ll-picture-button { white-space: nowrap; }
 .ll-places { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.7rem; }
 .ll-place { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; border: 1px solid var(--lv-border); border-radius: 12px; background: #161616; }
-.ll-place-picture { position: relative; height: 6.5rem; background-color: #1c1c1c; background-position: center; background-size: cover; }
-.ll-place-note { position: absolute; bottom: 0.5rem; left: 0.6rem; padding: 0.1rem 0.5rem; border-radius: 999px; background: rgba(17, 17, 17, 0.72); color: #d4d4d4; font-size: 0.66rem; }
-.ll-place-body { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.65rem 0.75rem; }
-.ll-place-name { display: flex; flex-direction: column; min-width: 0; }
 /* Long names wrap inside the card instead of pushing it wider than its column. */
-.ll-place-name { flex: 1 1 auto; }
 .ll-place .ll-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
-.ll-place-actions { display: flex; flex: none; align-items: center; gap: 0.25rem; }
-.ll-lights-table table { width: 100%; border-collapse: collapse; }
-.ll-lights-table th { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--lv-border); color: var(--lv-muted); font-size: var(--luna-text-small); font-weight: 500; text-align: left; }
-.ll-lights-table td { padding: 0.55rem 0.6rem; border-bottom: 1px solid rgba(255, 255, 255, 0.07); vertical-align: middle; }
-.ll-light-cell { display: flex; align-items: center; gap: 0.65rem; min-width: 12rem; }
 .ll-light-thumb { flex: none; width: 3.4rem; height: 2.3rem; border-radius: 0.4rem; background-color: #222222; background-position: center; background-size: cover; }
 .ll-light-who { display: flex; flex-direction: column; min-width: 0; }
 .ll-room-select { min-width: 9rem; }
-.ll-block-label { display: block; }
 .ll-status { display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; }
 .ll-status span { width: 0.55rem; height: 0.55rem; border-radius: 50%; background: #6b6b6b; }
 .ll-status-on span { background: var(--ll-lit); }
 .ll-status-offline { color: var(--ll-bad); }
 .ll-status-offline span { background: var(--ll-bad); }
-.ll-row-actions { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 0.3rem; }
-.ll-row-actions .ll-picture-actions { position: static !important; flex-wrap: nowrap; }
-.ll-row-actions .ll-picture-button { background: var(--lv-control); border-color: var(--lv-border); }
 
 @media (max-width: 960px) {
   .ll-split-panel { position: static; max-width: none; }
-  .ll-split-side { max-width: none; }
 }
 
 @media (max-width: 700px) {
@@ -2171,7 +2028,6 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-more[open] > summary::after, .ll-pc-fold[open] > summary::after { margin-top: -0.25rem; transform: rotate(45deg); }
 .ll-pc-fold > summary .ll-meta { margin-left: auto; text-transform: capitalize; }
 .ll-pc-fold .ll-pc-section { border-top: 0; padding-top: 0; }
-.ll-pc-brush-swatch { flex: none; width: 2.4rem; height: 2.4rem; border-radius: 0.6rem; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3), 0 0 14px rgba(255, 255, 255, 0.08); }
 .ll-pc-brush-head .ll-segments { margin-left: auto; }
 .ll-pc-chip {
   display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.25rem; padding: 0 0.75rem; border-radius: 999px;
@@ -2316,33 +2172,22 @@ li.ll-schedule-paused { opacity: 0.65; }
 .ll-pc-saved-colors i { width: 0.6rem; height: 0.6rem; border-radius: 50%; margin-left: -0.15rem; border: 1px solid rgba(0, 0, 0, 0.6); }
 .ll-pc-saved-tile .lv-icon-button { flex: none; opacity: 0.55; }
 .ll-pc-saved-tile:hover .lv-icon-button, .ll-pc-saved-tile .lv-icon-button:focus-visible { opacity: 1; }
-.ll-pc-saved-delete:hover { color: var(--lv-danger, #ff6b6b); }
 
 /* PC tab: the device strip and the fan mode share the top row; fans wrap under the devices on narrow screens */
-.ll-pc-top { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; }
-.ll-pc-top > .ll-pc-devices { flex: 1 1 28rem; min-width: 0; }
 .ll-pc-fans { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; padding: 0.35rem; border: 1px solid var(--lv-border); border-radius: 0.85rem; background: var(--lv-surface); }
-.ll-pc-fans-label { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0 0.45rem; color: var(--lv-muted); font-size: 0.82rem; }
 .ll-pc-fan { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.4rem 0.65rem; border: 1px solid transparent; border-radius: 0.6rem; background: none; color: inherit; font: inherit; font-size: 0.85rem; cursor: pointer; }
 .ll-pc-fan:hover:not(:disabled) { background: var(--lv-control-hover); }
 .ll-pc-fan:disabled { opacity: 0.45; cursor: default; }
 .ll-pc-fan svg { flex: none; }
 .ll-pc-fans-problem { display: inline-flex; padding: 0 0.35rem; color: var(--lv-danger, #ffb020); }
 /* Home: the fan modes as chips in the Now strip; the names always show, the icons drop when the cell is narrow */
-.ll-pc-fans-compact { padding: 0; border: 0; background: none; }
-.ll-pc-fans-compact .ll-pc-fan { padding: 0.3rem 0.5rem; border-color: var(--lv-border); }
 /* On Home the four modes share the cell's whole width, each chip as wide as its name and icon need, then an equal share of the rest */
-.ll-now-fans .ll-pc-fans-compact { flex: 1 1 auto; align-self: stretch; flex-wrap: nowrap; min-width: 0; container-type: inline-size; }
 /* Too narrow for names and icons both: the names stay, the icons go */
-@container (max-width: 23rem) { .ll-now-fans .ll-pc-fan svg { display: none; } }
-.ll-now-fans .ll-pc-fan { flex: 1 1 auto; justify-content: center; min-width: 0; min-height: 2.2rem; }
-.ll-pc-fan-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* The chosen mode keeps the solid light pill of every selected choice; the fan rules above would otherwise undo it. */
 .ll-pc-fan.ll-pc-fan-on, .ll-pc-fan.ll-pc-fan-on:hover:not(:disabled) { border-color: #ececec; background: #ececec; color: #111111; font-weight: 600; }
 /* PC tab: fan speeds as an "all fans" bar and a tile per fan whose icon turns with its speed */
 .ll-fan-speeds { margin: 0.5rem 0 0; }
 .ll-fan-speeds > summary { display: flex; align-items: center; gap: 0.6rem; }
-.ll-fan-mode-tag { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border: 1px solid var(--lv-border); border-radius: 999px; color: var(--lv-muted); font-size: 0.78rem; font-weight: 500; }
 .ll-fan-all { display: grid; grid-template-columns: max-content minmax(10rem, 1fr) max-content; align-items: center; gap: 0.6rem 1rem; margin-top: 0.6rem; padding: 0.75rem 0.9rem; border: 1px solid var(--lv-border); border-radius: 0.8rem; background: var(--lv-surface); }
 .ll-fan-all-head { display: flex; flex-direction: column; gap: 0.1rem; min-width: 5.5rem; }
 .ll-fan-steps { display: flex; gap: 0.3rem; }
@@ -2395,3 +2240,109 @@ li.ll-schedule-paused { opacity: 0.65; }
 /* "Add image": Upload a picture, or have Luna's image model draw it. */
 .ll-draw-form { padding-top: 0.75rem; border-top: 1px solid var(--lv-border); }
 .ll-draw-note { margin: 0; color: var(--lv-muted); font-size: var(--luna-text-small); }
+
+/* Views within a page: a quiet row of names, the page's main action at its end */
+.ll-views { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; min-height: 2.625rem; margin-bottom: 1rem; }
+.ll-views-list { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; }
+.ll-view { display: inline-flex; align-items: baseline; gap: 0.4rem; min-height: 2.4rem; padding: 0.45rem 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--lv-muted); font-size: 0.95rem; cursor: pointer; }
+.ll-view:hover { color: var(--lv-text); }
+.ll-view-on { border-bottom-color: var(--lv-accent); color: var(--lv-text); font-weight: 650; }
+.ll-pc > .ll-views { margin-bottom: 0; }
+
+/* The "more" menu of a scheme, a saved pattern, a light, or a room */
+.ll-menu { position: relative; flex: none; }
+.ll-menu-button { color: var(--lv-muted); }
+.ll-menu-button:hover, .ll-menu-button[aria-expanded="true"] { color: var(--lv-text); }
+.ll-menu-list { position: absolute; z-index: 15; top: calc(100% + 0.25rem); right: 0; display: grid; min-width: 13rem; max-width: min(18rem, 80vw); padding: 0.3rem; border: 1px solid var(--lv-strong); border-radius: 0.7rem; background: #1c1c1c; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55); }
+.ll-menu-list[hidden] { display: none; }
+.ll-menu-list button { display: flex; align-items: center; justify-content: flex-start; gap: 0.6rem; width: 100%; min-height: 2.4rem; padding: 0.3rem 0.6rem; border: 0; border-radius: 0.45rem; background: none; color: var(--lv-text); font-size: 0.82rem; text-align: left; cursor: pointer; }
+.ll-menu-list button:hover:not(:disabled), .ll-menu-list button:focus-visible { border: 0; background: var(--lv-control-hover); }
+.ll-menu-list button svg { flex: none; color: var(--lv-muted); }
+.ll-menu-list .ll-menu-danger, .ll-menu-list .ll-menu-danger svg { color: var(--ll-bad); }
+.ll-menu-note { padding: 0.35rem 0.6rem 0.45rem; margin-bottom: 0.25rem; border-bottom: 1px solid var(--lv-border); color: var(--lv-muted); font-size: var(--luna-text-small); overflow-wrap: anywhere; }
+.ll-menu-list .ll-picture-actions { position: static !important; display: contents; }
+
+/* Home: the Now strip is one line, its switches at the end */
+.ll-now-cell { padding: 0.65rem 0.95rem; }
+.ll-now-tools { flex: 0 1 auto; flex-wrap: wrap; gap: 0.4rem; }
+.ll-fan-select { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2rem; padding: 0 0.5rem 0 0.7rem; border: 1px solid var(--lv-border); border-radius: 999px; color: var(--lv-muted); font-size: var(--luna-text-small); }
+.ll-fan-select:hover { border-color: var(--lv-strong); }
+.ll-fan-select select { padding: 0.2rem 0; border: 0; background: transparent; color: var(--lv-text); cursor: pointer; }
+.ll-fan-select option { background: #1a1a1a; }
+
+/* Schemes */
+.ll-library-tools { display: flex; gap: 0.6rem; margin-bottom: 1.25rem; }
+.ll-library-tools .ll-search { position: relative; display: flex; flex: 1 1 auto; align-items: center; margin: 0; }
+.ll-library-tools .ll-search > svg { position: absolute; left: 0.75rem; color: var(--lv-muted); pointer-events: none; }
+.ll-library-tools .ll-search .lv-input { width: 100%; min-height: 2.5rem; padding-left: 2.2rem; }
+.ll-library-tools .lv-select { flex: 0 0 auto; width: auto; max-width: 50%; min-height: 2.5rem; }
+.ll-scheme-group + .ll-scheme-group { margin-top: 1.75rem; }
+.ll-scheme-group-title { justify-content: space-between; gap: 1rem; color: inherit; }
+.ll-scheme-group-title h3 { margin: 0; font-size: 1rem; font-weight: 650; }
+.ll-scheme-cards { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.9rem 0.8rem; }
+.ll-wallpaper-cards { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.ll-scheme-card { gap: 0.4rem; padding: 0; border: 0; border-radius: 0; background: none; }
+.ll-scheme-card .ll-card-play { border-radius: 0.7rem; outline-offset: 2px; }
+.ll-scheme-card .ll-card-strip, .ll-scheme-card .ll-card-wallpaper { border-radius: 0.7rem; }
+.ll-scheme-card .ll-card-strip { height: 3.6rem; box-shadow: inset 0 0 0 1px var(--lv-border); }
+.ll-scheme-card-wallpaper .ll-card-strip { height: 0.45rem; border-radius: 0 0 0.7rem 0.7rem; box-shadow: none; }
+.ll-scheme-card-on { box-shadow: none; }
+.ll-scheme-card-on .ll-card-play { box-shadow: 0 0 0 2px var(--ll-lit); }
+.ll-scheme-card-name strong { font-size: 0.88rem; font-weight: 600; }
+.ll-automations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0.9rem; align-items: start; }
+.ll-automations .ll-slots { gap: 0.5rem; }
+
+/* PC */
+.ll-pc-devices { gap: 0.25rem; padding: 0; border: 0; background: none; }
+.ll-pc-saved-grid { max-height: none; overflow: visible; padding-bottom: 0.6rem; }
+.ll-pc-more > summary .ll-meta { margin-left: auto; }
+.ll-pc-trouble:empty { display: none; }
+.ll-pc-fans { justify-self: start; }
+.ll-fan-speeds { margin: 0; }
+.ll-desktop-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); overflow: visible; }
+.ll-desktop-choices button { width: 100%; }
+.ll-pc .ll-software-panel { margin-bottom: 0; }
+
+/* Devices: one row per light, a small card per room or group, and setup as a short list */
+.ll-devices { display: grid; margin: 0; padding: 0; border: 1px solid var(--lv-border); border-radius: 12px; background: #161616; list-style: none; }
+.ll-device { display: grid; grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr) 11rem auto; gap: 0.9rem; align-items: center; padding: 0.55rem 0.75rem; }
+.ll-device + .ll-device { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.ll-device .ll-status { min-width: 0; color: var(--lv-muted); font-size: var(--luna-text-small); white-space: normal; }
+.ll-device .ll-status > span { flex: none; }
+.ll-device .ll-status-offline { color: var(--ll-bad); }
+.ll-device .ll-room-select { min-width: 0; background: transparent; }
+.ll-places { grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
+.ll-place { display: flex; align-items: center; gap: 0.75rem; overflow: visible; padding: 0.55rem 0.5rem 0.55rem 0.6rem; }
+.ll-place .ll-light-who, .ll-device .ll-light-who { flex: 1 1 auto; min-width: 0; }
+/* Names that differ only at their end ("PC Peripherals Mouse") wrap rather than lose it. */
+.ll-place .ll-light-who > .ll-name-row { align-items: flex-start; }
+.ll-setup { display: grid; margin: 0; border: 1px solid var(--lv-border); border-radius: 12px; background: #161616; }
+.ll-setup-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding: 0.8rem 0.95rem; }
+.ll-setup-row + .ll-setup-row { border-top: 1px solid rgba(255, 255, 255, 0.07); }
+/* Renaming shows on the row under the pointer; always where there is no pointer to hover with. */
+@media (hover: hover) {
+  .ll-device .ll-rename, .ll-place .ll-rename { opacity: 0; }
+  .ll-device:hover .ll-rename, .ll-place:hover .ll-rename, .ll-rename:focus-visible { opacity: 1; }
+}
+
+/* Schedules: the editor opens beside the list only for the schedule being changed */
+.ll-panel-head { position: relative; padding-right: 2.5rem; }
+.ll-panel-close { position: absolute; top: 0; right: 0; }
+
+@media (max-width: 700px) {
+  .ll-view { font-size: var(--luna-text-body); }
+  .ll-views-list { gap: 0.25rem 1.1rem; }
+  .ll-now-tools { grid-column: 1 / -1; }
+  .ll-scheme-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ll-places { grid-template-columns: minmax(0, 1fr); }
+  .ll-device { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.35rem 0.75rem; }
+  .ll-device .ll-light-thumb { grid-row: 1 / 3; }
+  .ll-device .ll-menu { grid-row: 1; grid-column: 3; }
+  .ll-device .ll-status { grid-row: 2; grid-column: 2 / -1; padding-right: 9.5rem; }
+  .ll-device .ll-room-select { grid-row: 2; grid-column: 2 / -1; justify-self: end; width: 9rem; }
+  .ll-pc-devices { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ll-pc-device { flex: none; }
+  .ll-pc-row-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .ll-pc-row-chips > * { flex: none; }
+  .ll-desktop-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

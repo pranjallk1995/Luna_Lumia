@@ -1,7 +1,7 @@
-/** Schemes: the library, played on whatever Home has selected, with the weather and music automations beside it. */
+/** Schemes: the library, played on whatever Home has selected; the weather and music automations and the transitions have views of their own. */
 
 import { CloudSun, ImagePlus, Music, Pencil, Play, Plus, Search, Square, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { lumia, useAct, type Automation, type Dashboard, type Scheme, type Settings } from "../api";
 import { parseTargetKey, placesOf, schemeDetails, schemePayload, schemeSegments, selectedLights, targetKey } from "../dashboard";
@@ -11,6 +11,7 @@ import type { Selection } from "./HomeTab";
 import { WallpaperDialog } from "./SchemeWallpaper";
 import { NewScheme, SchemeEditor, Transitions } from "./SchemesTab";
 import { useToast } from "./Toasts";
+import { Menu, useView, Views } from "./Views";
 
 type TabProps = { dashboard: Dashboard; settings: Settings };
 
@@ -18,16 +19,26 @@ type Filter = { id: string; label: string; test: (scheme: Scheme) => boolean };
 
 const automated = (scheme: Scheme) => Boolean(scheme.weather_slots?.length || scheme.music_moods?.length);
 
+// Weather and music schemes are played by their automations, so they wait under their own choice.
 const FILTERS: Filter[] = [
-  { id: "all", label: "All", test: () => true },
-  { id: "mine", label: "Yours", test: (scheme) => !scheme.is_preset },
+  { id: "all", label: "All schemes", test: (scheme) => !automated(scheme) },
+  { id: "mine", label: "Yours", test: (scheme) => !scheme.is_preset && !automated(scheme) },
+  { id: "wallpapers", label: "With a wallpaper", test: (scheme) => Boolean(scheme.wallpaper_url) },
   { id: "solid", label: "Solid", test: (scheme) => scheme.kind === "solid" && !automated(scheme) },
   { id: "sequence", label: "Sequence", test: (scheme) => scheme.kind === "sequence" && !scheme.effects?.length && !automated(scheme) },
   { id: "effects", label: "Effects", test: (scheme) => Boolean(scheme.effects?.length) },
+  { id: "keys", label: "Per key", test: (scheme) => scheme.kind === "keys" },
   { id: "weather", label: "Weather", test: (scheme) => Boolean(scheme.weather_slots?.length) },
   { id: "music", label: "Music", test: (scheme) => Boolean(scheme.music_moods?.length) },
-  { id: "keys", label: "Keys", test: (scheme) => scheme.kind === "keys" },
-  { id: "wallpapers", label: "Wallpapers", test: (scheme) => Boolean(scheme.wallpaper_url) },
+];
+
+/** How many cards a section shows before "Show all". */
+const SHORT = 8;
+
+const VIEWS = [
+  { id: "library" as const, label: "Library" },
+  { id: "automations" as const, label: "Automations" },
+  { id: "transitions" as const, label: "Transitions" },
 ];
 
 const words = (slot: string) => slot.replace(/_/g, " ").replace("/", ", ").replace(/^./, (first) => first.toUpperCase());
@@ -58,7 +69,7 @@ function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit, onWallpaper }: 
   const moving = scheme.effects?.length ? ` · ${scheme.effects.join(", ")}` : "";
   // The strip moves the way the scheme's first effect does: flashes, fades, or cycles hues.
   const fx = (["strobe", "blink", "breathe", "glow", "rainbow"] as const).find((type) => scheme.effects?.includes(type as never));
-  const kind = scheme.effects?.length ? "Effect · " : { solid: "Solid · ", sequence: "Sequence · ", keys: "Per key · " }[scheme.kind];
+  const kind = scheme.effects?.length ? "Effect" : { solid: "Solid", sequence: "Sequence", keys: "Per key" }[scheme.kind];
 
   const stop = (lightIds: number[]) =>
     act(async () => {
@@ -90,35 +101,31 @@ function SchemeCard({ scheme, dashboard, chosen, onPlay, onEdit, onWallpaper }: 
           <strong className="ll-truncate" title={scheme.name}>
             {scheme.name}
           </strong>
-          <span className="ll-now-label ll-truncate" title={`${kind}${schemeDetails(scheme)}${moving}`}>
-            {scheme.is_preset ? "Built-in · " : ""}
+          <span className="ll-now-label ll-truncate" title={`${kind} · ${schemeDetails(scheme)}${moving}`}>
             {kind}
-            {schemeDetails(scheme)}
             {moving}
           </span>
         </div>
-        {(
-          <span className="ll-scheme-card-actions">
-            {playing && (
-              <button className="lv-icon-button" type="button" aria-label={`Stop ${scheme.name} everywhere`} title={`Stop everywhere (${places(dashboard, playingOn)})`} onClick={() => stop(playingOn)}>
-                <Square size={13} />
-              </button>
-            )}
-            <button className="lv-icon-button" type="button" aria-label={`${scheme.wallpaper_url ? "Change" : "Add"} the wallpaper for ${scheme.name}`} title={scheme.wallpaper_url ? "Change wallpaper" : "Add a wallpaper"} onClick={onWallpaper}>
-              <ImagePlus size={14} />
-            </button>
-            {!scheme.is_preset && (
-              <>
-            <button className="lv-icon-button" type="button" aria-label={`Edit ${scheme.name}`} title="Edit" onClick={onEdit}>
-              <Pencil size={14} />
-            </button>
-            <button className="lv-icon-button" type="button" aria-label={`Delete ${scheme.name}`} title="Delete" onClick={remove}>
-              <Trash2 size={14} />
-            </button>
-              </>
-            )}
-          </span>
+        {playing && (
+          <button className="lv-icon-button" type="button" aria-label={`Stop ${scheme.name} everywhere`} title={`Stop everywhere (${places(dashboard, playingOn)})`} onClick={() => stop(playingOn)}>
+            <Square size={13} />
+          </button>
         )}
+        <Menu label={`More for ${scheme.name}`} note={schemeDetails(scheme)}>
+          {!scheme.is_preset && (
+            <button type="button" onClick={onEdit}>
+              <Pencil size={15} /> Edit
+            </button>
+          )}
+          <button type="button" onClick={onWallpaper}>
+            <ImagePlus size={15} /> {scheme.wallpaper_url ? "Change wallpaper" : "Add a wallpaper"}
+          </button>
+          {!scheme.is_preset && (
+            <button className="ll-menu-danger" type="button" onClick={remove}>
+              <Trash2 size={15} /> Delete
+            </button>
+          )}
+        </Menu>
       </div>
     </article>
   );
@@ -174,9 +181,32 @@ function AutomationCard({ kind, dashboard }: { kind: "weather" | "music"; dashbo
   );
 }
 
+/** Some of the library under a heading: the first few cards, and the rest on request. */
+function SchemeSection({ title, schemes, wide, whole, card }: { title: string; schemes: Scheme[]; wide?: boolean; whole: boolean; card: (scheme: Scheme) => ReactNode }) {
+  const [all, setAll] = useState(false);
+  if (!schemes.length) return null;
+  const shown = all || whole ? schemes : schemes.slice(0, SHORT);
+  return (
+    <section className="ll-scheme-group" aria-label={title}>
+      <div className="ll-scheme-group-title">
+        <h3>
+          {title} <span className="ll-count">{schemes.length}</span>
+        </h3>
+        {!whole && schemes.length > SHORT && (
+          <button className="ll-link-button" type="button" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? "Show fewer" : `Show all ${schemes.length}`}
+          </button>
+        )}
+      </div>
+      <div className={wide ? "ll-scheme-cards ll-wallpaper-cards" : "ll-scheme-cards"}>{shown.map(card)}</div>
+    </section>
+  );
+}
+
 export function SchemesLibrary({ dashboard, settings, selection, onSelection }: TabProps & Selection) {
   const act = useAct();
   const toast = useToast();
+  const [view, setView] = useView("ll-schemes-view", VIEWS);
   const [filter, setFilter] = useState("all");
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<Scheme | null>(null);
@@ -197,18 +227,15 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
 
   const test = FILTERS.find((item) => item.id === filter)?.test ?? (() => true);
   const query = search.trim().toLowerCase();
+  // A search looks through every scheme, unless a kind is chosen too.
+  const isPlaying = (scheme: Scheme) => Object.values(dashboard.playing).includes(scheme.id);
   const shown = dashboard.scenes
-    .filter((scheme) => test(scheme) && (!query || scheme.name.toLowerCase().includes(query)))
-    .sort((a, b) => Number(a.is_preset) - Number(b.is_preset) || a.name.localeCompare(b.name));
-  // Schemes made for a wallpaper get their own section, over their pictures; the rest follow.
-  const papered = shown.filter((scheme) => scheme.wallpaper_url);
+    .filter((scheme) => ((query && filter === "all") || test(scheme)) && (!query || scheme.name.toLowerCase().includes(query)))
+    .sort((a, b) => Number(isPlaying(b)) - Number(isPlaying(a)) || a.name.localeCompare(b.name));
   const plain = shown.filter((scheme) => !scheme.wallpaper_url);
-  const cards = (list: Scheme[], className: string) => (
-    <div className={className}>
-      {list.map((scheme) => (
-        <SchemeCard scheme={scheme} dashboard={dashboard} chosen={chosen} onPlay={() => play(scheme)} onEdit={() => setEditing(scheme)} onWallpaper={() => setPapering(scheme)} key={scheme.id} />
-      ))}
-    </div>
+  const whole = Boolean(query) || filter !== "all";
+  const card = (scheme: Scheme) => (
+    <SchemeCard scheme={scheme} dashboard={dashboard} chosen={chosen} onPlay={() => play(scheme)} onEdit={() => setEditing(scheme)} onWallpaper={() => setPapering(scheme)} key={scheme.id} />
   );
 
   const play = (scheme: Scheme) =>
@@ -220,111 +247,95 @@ export function SchemesLibrary({ dashboard, settings, selection, onSelection }: 
 
   return (
     <>
-      <section className="ll-plays-on" aria-label="Plays on">
-        <div className="ll-plays-head">
-          <span className="ll-now-text">
-            <span className="ll-now-label">Plays on · the same selection as Home</span>
-            <strong className="ll-truncate" title={current.length ? current.map((key) => chips.find((chip) => chip.key === key)?.name).join(", ") : undefined}>
-              {current.length ? current.map((key) => chips.find((chip) => chip.key === key)?.name).join(", ") : "Every light that is on"}
-            </strong>
-          </span>
-          <span className="ll-now-label ll-plays-count">
-            {count} light{count === 1 ? "" : "s"}
-          </span>
-          {current.length > 0 && (
-            <button className="lv-button ll-small-button" type="button" onClick={() => onSelection([])}>
-              Clear
-            </button>
-          )}
-          <button className="lv-button ll-small-button" type="button" aria-expanded={picking} onClick={() => setPicking(!picking)}>
-            {picking ? "Done" : "Change"}
+      <Views label="Show" views={VIEWS} view={view} onChoose={setView}>
+        {view === "library" && (
+          <button className="lv-button lv-button-primary" type="button" onClick={() => setCreating(true)}>
+            <Plus size={17} />
+            New scheme
           </button>
-        </div>
-        {picking && (
-          <div className="ll-plays-picker">
-            {(
-              [
-                ["Rooms", roomChips],
-                ["Groups", groupChips],
-                ["Lights", lightChips],
-              ] as const
-            ).map(
-              ([label, list]) =>
-                list.length > 0 && (
-                  <div className="ll-plays-row" role="group" aria-label={label} key={label}>
-                    <span className="ll-now-label">{label}</span>
-                    <span className="ll-chips">
-                      {list.map((chip) => (
-                        <button className={current.includes(chip.key) ? "ll-choice ll-choice-active" : "ll-choice"} type="button" aria-pressed={current.includes(chip.key)} key={chip.key} onClick={() => toggle(chip.key)}>
-                          {chip.name}
-                        </button>
-                      ))}
-                    </span>
-                  </div>
-                ),
-            )}
-          </div>
         )}
-      </section>
+      </Views>
 
-      <div className="ll-split">
-        <section className="ll-split-main" aria-labelledby="schemes-title">
-          <div className="ll-section-head">
-            <h2 id="schemes-title">
-              Schemes <span className="ll-count">{dashboard.scenes.length}</span>
-            </h2>
-            <button className="lv-button lv-button-primary" type="button" onClick={() => setCreating(true)}>
-              <Plus size={17} />
-              New scheme
-            </button>
-          </div>
-          <div className="ll-filters">
-            <div className="ll-chips" role="group" aria-label="Show">
-              {FILTERS.map((item) => {
-                const total = dashboard.scenes.filter(item.test).length;
-                return (
-                  (total > 0 || item.id === "all") && (
-                    <button className={filter === item.id ? "ll-choice ll-choice-active" : "ll-choice"} type="button" aria-pressed={filter === item.id} key={item.id} onClick={() => setFilter(item.id)}>
-                      {item.label} <span className="ll-count">{total}</span>
-                    </button>
-                  )
-                );
-              })}
+      {view === "library" && (
+        <>
+          <section className="ll-plays-on" aria-label="Plays on">
+            <div className="ll-plays-head">
+              <span className="ll-now-text">
+                <span className="ll-now-label">Play on</span>
+                <strong className="ll-truncate" title={current.length ? current.map((key) => chips.find((chip) => chip.key === key)?.name).join(", ") : undefined}>
+                  {current.length ? current.map((key) => chips.find((chip) => chip.key === key)?.name).join(", ") : "Every light that is on"}
+                </strong>
+              </span>
+              <span className="ll-now-label ll-plays-count">
+                {count} light{count === 1 ? "" : "s"}
+              </span>
+              {current.length > 0 && (
+                <button className="lv-button ll-small-button" type="button" onClick={() => onSelection([])}>
+                  Clear
+                </button>
+              )}
+              <button className="lv-button ll-small-button" type="button" aria-expanded={picking} onClick={() => setPicking(!picking)}>
+                {picking ? "Done" : "Change"}
+              </button>
             </div>
+            {picking && (
+              <div className="ll-plays-picker">
+                {(
+                  [
+                    ["Rooms", roomChips],
+                    ["Groups", groupChips],
+                    ["Lights", lightChips],
+                  ] as const
+                ).map(
+                  ([label, list]) =>
+                    list.length > 0 && (
+                      <div className="ll-plays-row" role="group" aria-label={label} key={label}>
+                        <span className="ll-now-label">{label}</span>
+                        <span className="ll-chips">
+                          {list.map((chip) => (
+                            <button className={current.includes(chip.key) ? "ll-choice ll-choice-active" : "ll-choice"} type="button" aria-pressed={current.includes(chip.key)} key={chip.key} onClick={() => toggle(chip.key)}>
+                              {chip.name}
+                            </button>
+                          ))}
+                        </span>
+                      </div>
+                    ),
+                )}
+              </div>
+            )}
+          </section>
+
+          <div className="ll-library-tools">
             <label className="ll-search">
               <Search size={15} />
               <input className="lv-input" type="search" placeholder="Search schemes" aria-label="Search schemes" value={search} onChange={(event) => setSearch(event.target.value)} />
             </label>
+            <select className="lv-select" aria-label="Kind of scheme" value={filter} onChange={(event) => setFilter(event.target.value)}>
+              {FILTERS.map((item) => {
+                const total = dashboard.scenes.filter(item.test).length;
+                return (
+                  (total > 0 || item.id === "all") && (
+                    <option value={item.id} key={item.id}>
+                      {item.label} ({total})
+                    </option>
+                  )
+                );
+              })}
+            </select>
           </div>
-          {papered.length > 0 && (
-            <section className="ll-scheme-group" aria-labelledby="wallpaper-schemes-title">
-              <h3 id="wallpaper-schemes-title" className="ll-scheme-group-title">
-                With wallpapers <span className="ll-count">{papered.length}</span>
-              </h3>
-              {cards(papered, "ll-scheme-cards ll-wallpaper-cards")}
-            </section>
-          )}
-          {plain.length > 0 && (
-            <section className="ll-scheme-group" aria-labelledby={papered.length ? "plain-schemes-title" : undefined} aria-label={papered.length ? undefined : "Schemes"}>
-              {papered.length > 0 && (
-                <h3 id="plain-schemes-title" className="ll-scheme-group-title">
-                  Other schemes <span className="ll-count">{plain.length}</span>
-                </h3>
-              )}
-              {cards(plain, "ll-scheme-cards")}
-            </section>
-          )}
-          {shown.length === 0 && (
-            <p className="lv-alert">No schemes match.</p>
-          )}
-        </section>
-        <aside className="ll-split-side" aria-label="Automations">
+          <SchemeSection title="With wallpapers" schemes={shown.filter((scheme) => scheme.wallpaper_url)} wide whole={whole} card={card} />
+          <SchemeSection title="Yours" schemes={plain.filter((scheme) => !scheme.is_preset)} whole={whole} card={card} />
+          <SchemeSection title="Built-in" schemes={plain.filter((scheme) => scheme.is_preset)} whole={whole} card={card} />
+          {shown.length === 0 && <p className="lv-alert">No schemes match.</p>}
+        </>
+      )}
+      {view === "automations" && (
+        <div className="ll-automations">
           <AutomationCard kind="weather" dashboard={dashboard} />
           <AutomationCard kind="music" dashboard={dashboard} />
-        </aside>
-      </div>
-
-      <Transitions dashboard={dashboard} />
+        </div>
+      )}
+      {view === "transitions" && <Transitions dashboard={dashboard} />}
 
       {creating && <NewScheme dashboard={dashboard} settings={settings} onClose={() => setCreating(false)} />}
       {papering && <WallpaperDialog scheme={dashboard.scenes.find((scheme) => scheme.id === papering.id) ?? papering} settings={settings} onClose={() => setPapering(null)} />}

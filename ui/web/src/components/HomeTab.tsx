@@ -3,7 +3,7 @@
 import { AlarmClock, ChevronDown, CloudSun, Music, Palette, Play, Power, Square, Sun, Thermometer, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
-import { lumia, useAct, useControl, useFans, type Automation, type Collection, type Dashboard, type Light, type LightState, type Settings, type Target } from "../api";
+import { lumia, useAct, useControl, type Automation, type Collection, type Dashboard, type Light, type LightState, type Settings, type Target } from "../api";
 import {
   everydaySchemes,
   homeTiles,
@@ -26,7 +26,8 @@ import {
 } from "../dashboard";
 import { remember, remembered } from "../lib";
 import { Bulb, ColorChips, ColorInput, Slider, TemperatureChips, Toggle } from "./controls";
-import { FanModes } from "./FanModes";
+import { FanSelect } from "./FanModes";
+import { useView, Views } from "./Views";
 
 type TabProps = { dashboard: Dashboard; settings: Settings };
 
@@ -58,11 +59,11 @@ function AutomationButton({ kind, setting }: { kind: "weather" | "music"; settin
       type="button"
       aria-pressed={on}
       disabled={!setting}
-      title={kind === "weather" ? "The lights take on the sky outside" : "The lights follow the mood of what Luna Vibia plays"}
+      title={`${kind === "weather" ? "The lights take on the sky outside" : "The lights follow the mood of what Luna Vibia plays"} · ${on ? "on" : "off"}`}
       onClick={toggle}
     >
       <Icon size={15} />
-      {label} · {on ? "on" : "off"}
+      {label}
     </button>
   );
 }
@@ -142,28 +143,12 @@ function NowBar({ dashboard }: { dashboard: Dashboard }) {
         </span>
       </div>
 
-      <div className="ll-now-cell ll-now-autos">
-        <span className="ll-now-label">Automations</span>
-        <span className="ll-chips">
-          <AutomationButton kind="weather" setting={dashboard.automations?.weather} />
-          <AutomationButton kind="music" setting={dashboard.automations?.music} />
-        </span>
+      <div className="ll-now-cell ll-now-tools">
+        <AutomationButton kind="weather" setting={dashboard.automations?.weather} />
+        <AutomationButton kind="music" setting={dashboard.automations?.music} />
+        <FanSelect />
       </div>
-
-      <HomeFans />
     </section>
-  );
-}
-
-/** The PC's fan mode, on Home too; nothing until a PC's bridge has fan control. */
-function HomeFans() {
-  const pcs = useFans().data?.pcs ?? [];
-  if (!pcs.some((pc) => !pc.error || !/no fan modes/i.test(pc.error))) return null;
-  return (
-    <div className="ll-now-cell ll-now-autos ll-now-fans">
-      <span className="ll-now-label">PC fans</span>
-      <FanModes compact />
-    </div>
   );
 }
 
@@ -252,7 +237,7 @@ function ControlPanel({ dashboard, settings, selection, onSelect, onClear }: Tab
 
   const playingHere = [...new Set(lights.map((light) => dashboard.playing[light.id]).filter((id): id is number => id !== undefined))];
   const schemes = everydaySchemes(dashboard.scenes, playingHere);
-  const shown = allSchemes ? schemes : schemes.slice(0, 6);
+  const shown = allSchemes ? schemes : schemes.slice(0, 4);
   const temperatures = temperatureSchemes(dashboard.scenes, settings.temperature_presets);
   const none = !lit.length;
   const brightness = mostCommon(lit.map((light) => shownBrightness(dashboard, light)), 100);
@@ -343,14 +328,14 @@ function ControlPanel({ dashboard, settings, selection, onSelect, onClear }: Tab
               </button>
             ))}
           </div>
-          {schemes.length > 6 && (
+          {schemes.length > 4 && (
             <button className="ll-link-button" type="button" aria-expanded={allSchemes} onClick={() => setAllSchemes(!allSchemes)}>
               {allSchemes ? "Fewer" : `All ${schemes.length}`}
             </button>
           )}
         </div>
 
-        {lights.length > 0 && (
+        {chosen && lights.length > 1 && (
           <div className="ll-dock-group">
             <div className="ll-dock-subhead">
               <span>Lights</span>
@@ -470,6 +455,13 @@ export function HomeTab({ dashboard, settings, selection, onSelection: setSelect
   const current = selection.filter((key) => known.has(key));
   const toggle = (key: string) => setSelection(current.includes(key) ? current.filter((other) => other !== key) : [...current, key]);
 
+  const views = [
+    { id: "rooms" as const, label: "Rooms", count: dashboard.rooms.length },
+    ...(dashboard.groups.length ? [{ id: "groups" as const, label: "Groups", count: dashboard.groups.length }] : []),
+    { id: "lights" as const, label: "Lights", count: lights.length },
+  ];
+  const [view, setView] = useView("ll-home-view", views);
+
   if (!dashboard.lights.length) {
     return <p className="lv-alert">No lights yet. Add them on the Devices tab, which scans your network for them.</p>;
   }
@@ -479,45 +471,33 @@ export function HomeTab({ dashboard, settings, selection, onSelection: setSelect
       <NowBar dashboard={dashboard} />
       <div className="ll-home">
         <div className="ll-home-main">
-          <div className="ll-section-head">
-            <h2>
-              Rooms <span className="ll-count">{dashboard.rooms.length}</span>
-            </h2>
-            <span className="lv-caption ll-inline">Select rooms to change them together</span>
-          </div>
-          <div className="ll-tiles">
-            {rooms.map((tile) => (
-              <RoomTile tile={tile} dashboard={dashboard} selected={current.includes(tile.key)} onSelect={() => toggle(tile.key)} key={tile.key} />
-            ))}
-          </div>
-          {dashboard.groups.length > 0 && (
-            <>
-              <div className="ll-section-head ll-home-others">
-                <h2>
-                  Groups <span className="ll-count">{dashboard.groups.length}</span>
-                </h2>
-                <span className="lv-caption ll-inline">Lights from different rooms, switched or changed together</span>
-              </div>
-              <div className="ll-light-chips">
-                {dashboard.groups.map((group) => {
-                  const key = targetKey("group", group.id);
-                  return <GroupChip group={group} dashboard={dashboard} selected={current.includes(key)} onSelect={() => toggle(key)} key={group.id} />;
-                })}
-              </div>
-            </>
+          <Views label="Show" views={views} view={view} onChoose={setView}>
+            <span className="lv-caption ll-inline">Tap to select, then change them in the panel</span>
+          </Views>
+          {view === "rooms" && (
+            <div className="ll-tiles">
+              {rooms.map((tile) => (
+                <RoomTile tile={tile} dashboard={dashboard} selected={current.includes(tile.key)} onSelect={() => toggle(tile.key)} key={tile.key} />
+              ))}
+              {!rooms.length && <p className="lv-caption">No rooms yet. Make one under Devices, Rooms and groups.</p>}
+            </div>
           )}
-          <div className="ll-section-head ll-home-others">
-            <h2>
-              Lights <span className="ll-count">{lights.length}</span>
-            </h2>
-            <span className="lv-caption ll-inline">Switch one on or off, or select it to change it alone</span>
-          </div>
-          <div className="ll-light-chips">
-            {lights.map((light) => {
-              const key = targetKey("light", light.id);
-              return <LightChip light={light} dashboard={dashboard} selected={current.includes(key)} onSelect={() => toggle(key)} key={light.id} />;
-            })}
-          </div>
+          {view === "groups" && (
+            <div className="ll-light-chips">
+              {dashboard.groups.map((group) => {
+                const key = targetKey("group", group.id);
+                return <GroupChip group={group} dashboard={dashboard} selected={current.includes(key)} onSelect={() => toggle(key)} key={group.id} />;
+              })}
+            </div>
+          )}
+          {view === "lights" && (
+            <div className="ll-light-chips">
+              {lights.map((light) => {
+                const key = targetKey("light", light.id);
+                return <LightChip light={light} dashboard={dashboard} selected={current.includes(key)} onSelect={() => toggle(key)} key={light.id} />;
+              })}
+            </div>
+          )}
         </div>
         <ControlPanel dashboard={dashboard} settings={settings} selection={current} onSelect={setSelection} onClear={() => setSelection([])} />
       </div>
