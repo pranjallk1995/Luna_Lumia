@@ -1,4 +1,5 @@
-"""Desktop wallpapers: put a scheme's wallpaper on the desktop of each PC whose lights it plays on.
+"""Desktop wallpapers: put a scheme's wallpaper on the desktop of each PC whose lights it plays on, or any
+picture on a PC's desktop when asked.
 
 A PC's lights (iCUE devices and OpenRGB ones) share its address, and its iCUE bridge sets the wallpaper there.
 """
@@ -62,13 +63,23 @@ class DesktopWallpapers:
 
     def _send(self, url: str, bridges: list[tuple[str, int]]) -> None:
         try:
-            encoded = base64.b64encode(self._picture(url)).decode()
+            self.put(url, bridges)
         except (OSError, ValueError) as error:
             LOG.warning("Could not fetch the wallpaper %s: %s", url, error)
-            return
+
+    def put(self, url: str, bridges: list[tuple[str, int]]) -> dict[str, str | None]:
+        """Set ``url`` as the wallpaper of each PC now: host -> None, or why that PC did not take it.
+
+        Raises OSError or ValueError when the picture itself cannot be fetched.
+        """
+        encoded = base64.b64encode(self._picture(url)).decode()
+        outcome: dict[str, str | None] = {}
         for host, port in bridges:
             try:
                 self.icue.set_wallpaper(host, port, encoded)
                 LOG.info("Set the desktop wallpaper on %s", host)
-            except (LookupError, ConnectionError, OSError) as error:
+                outcome[host] = None
+            except (LookupError, OSError) as error:
                 LOG.warning("Could not set the desktop wallpaper on %s: %s", host, error)
+                outcome[host] = str(error)
+        return outcome

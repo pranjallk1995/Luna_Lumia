@@ -170,6 +170,9 @@ export function useDashboard() {
   });
 }
 
+/** The PCs that took a desktop wallpaper, and why others did not. */
+export type DesktopWallpaper = { image_url: string; set: string[]; failed: Record<string, string> };
+
 export const lumia = {
   discover: (broadcast: string) => post<Discovered[]>("/api/discovery", { broadcast_space: broadcast }),
   discoverPc: (host: string) => post<PcDiscovery>("/api/discovery/pc", { host }),
@@ -187,6 +190,11 @@ export const lumia = {
   /** Store a wallpaper from this device in Luna Visia and link it to the scheme. */
   storeSchemeWallpaper: (schemeId: number, dataUrl: string) =>
     post(`/api/scenes/${schemeId}/wallpaper-image`, { content_base64: dataUrl.slice(dataUrl.indexOf(",") + 1) }),
+  /** Make a picture the PC's desktop wallpaper now (every PC's without a host), leaving the lights alone. */
+  setDesktopWallpaper: (imageUrl: string, host?: string) => put<DesktopWallpaper>("/api/desktop-wallpaper", { image_url: imageUrl, host }),
+  /** Store a picture from this device in Luna Visia and make it the PC's desktop wallpaper. */
+  storeDesktopWallpaper: (dataUrl: string, host?: string) =>
+    post<DesktopWallpaper>("/api/desktop-wallpaper-image", { content_base64: dataUrl.slice(dataUrl.indexOf(",") + 1), host }),
   setAutomation: (kind: "weather" | "music", setting: Automation) => put(`/api/automations/${kind}`, setting),
   saveLocation: (place: Pick<Place, "name" | "latitude" | "longitude">) => put("/api/location", place),
   /** Rename a light, then re-infer its background from the new name, unless it has a picture of its own. */

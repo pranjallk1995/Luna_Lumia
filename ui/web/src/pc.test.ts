@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { isKeyboard, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, pcSilent, rainbow, schemeFromPattern, shown, viewBox, type Pattern } from "./pc";
-import type { Scheme } from "./api";
+import { isKeyboard, keyLabel, keyRects, keyUnit, paint, paintPayload, patternFromScheme, pcSilent, rainbow, schemeFromPattern, shown, viewBox, wallpaperChoices, wallpaperHosts, wallpaperResult, type Pattern } from "./pc";
+import type { Light, Scheme } from "./api";
 
 const blank: Pattern = { background: "#000000", brightness: 80, keys: {} };
 const keys = [{ key: "Escape", x: 41.5, y: 37.9 }, { key: "W", x: 66.3, y: 58.6 }, { key: "Space", x: 104.6, y: 88.1 }];
@@ -97,5 +97,23 @@ describe("Paint chips", () => {
     expect(covers(painted, ["W", "A"])).toBe(true);
     expect(toggleKeys(painted, ["W", "A"], "#FF0000").keys).toEqual({});
     expect(toggleKeys(painted, ["W", "A"], "#00FF00").keys).toEqual({ W: "#00FF00", A: "#00FF00" });
+  });
+});
+
+describe("desktop wallpaper", () => {
+  it("offers each PC once, and no bulbs", () => {
+    const light = (protocol: string, ip_address: string) => ({ protocol, ip_address }) as Light;
+    expect(wallpaperHosts([light("openrgb", "192.168.1.20"), light("icue", "192.168.1.11"), light("openrgb", "192.168.1.11"), light("wiz", "192.168.1.50")]))
+      .toEqual(["192.168.1.11", "192.168.1.20"]);
+  });
+
+  it("offers each scheme's wallpaper once", () => {
+    const schemes = [{ name: "A", wallpaper_url: "u1" }, { name: "B", wallpaper_url: null }, { name: "C", wallpaper_url: "u1" }, { name: "D", wallpaper_url: "u2" }];
+    expect(wallpaperChoices(schemes)).toEqual([{ url: "u1", name: "A" }, { url: "u2", name: "D" }]);
+  });
+
+  it("names the PCs that did not take it", () => {
+    expect(wallpaperResult({ failed: {} })).toBe("The desktop has its new wallpaper");
+    expect(wallpaperResult({ failed: { "192.168.1.20": "unreachable" } })).toContain("PC 192.168.1.20: unreachable");
   });
 });

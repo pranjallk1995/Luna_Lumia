@@ -473,6 +473,17 @@ class LumiaMCPTools:
             return scenes.set_wallpaper(scheme_id, None)
 
         @server.tool()
+        async def set_desktop_wallpaper(image_url: str, host: str | None = None):
+            """Make a picture the PC's desktop wallpaper now, without playing a scheme or changing its lights.
+
+            Store the picture with Luna Visia's upload_image first and pass its public_url, or pass a scheme's
+            wallpaper_url. host is one PC's address; all your PCs when left out. "set" lists the PCs that took it,
+            "failed" why others did not. Playing a scheme that has a wallpaper later replaces it.
+            """
+            url = LightImageUpdate(image_url=image_url).image_url
+            return await asyncio.to_thread(scenes.set_desktop_wallpaper, url, host)
+
+        @server.tool()
         def delete_scheme(scheme_id: int):
             """Delete a user-created light scheme. Built-in schemes are protected."""
             scenes.delete(scheme_id)

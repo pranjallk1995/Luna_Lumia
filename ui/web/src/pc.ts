@@ -1,6 +1,6 @@
 /** The PC tab: keyboard keys and case LEDs, each painted its own color. */
 
-import type { Effect, EffectType, Light, PcDiscovery, Scheme } from "./api";
+import type { DesktopWallpaper, Effect, EffectType, Light, PcDiscovery, Scheme } from "./api";
 
 /** One key of a keyboard, or one LED of a case part, with its place on the device. */
 export type Led = { key: string; x: number; y: number };
@@ -12,6 +12,22 @@ export type LightLeds = { light_id: number; name: string; keys: Led[]; groups: R
 export type Pattern = { background: string; brightness: number; keys: Record<string, string> };
 
 export const isPcLight = (light: Light) => light.protocol === "icue" || light.protocol === "openrgb";
+
+/** The PCs whose desktop wallpaper can be set: each address among the PC lights, once. */
+export const wallpaperHosts = (lights: Light[]) => [...new Set(lights.filter(isPcLight).map((light) => light.ip_address))].sort();
+
+/** The pictures the schemes carry, each once, under the first scheme that has it. */
+export function wallpaperChoices(schemes: Pick<Scheme, "name" | "wallpaper_url">[]): { url: string; name: string }[] {
+  const names = new Map<string, string>();
+  for (const { name, wallpaper_url: url } of schemes) if (url && !names.has(url)) names.set(url, name);
+  return [...names].map(([url, name]) => ({ url, name }));
+}
+
+/** What to say once a wallpaper was sent: set, and the PCs that did not take it with why. */
+export function wallpaperResult({ failed }: Pick<DesktopWallpaper, "failed">): string {
+  const missed = Object.entries(failed).map(([host, reason]) => `PC ${host}: ${reason}`);
+  return ["The desktop has its new wallpaper", ...missed].join(". ");
+}
 
 /**
  * Whether nothing on the PC answered: neither OpenRGB nor the iCUE bridge, so it moved or is off.

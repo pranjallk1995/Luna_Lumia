@@ -1,5 +1,6 @@
 import { Eraser, Keyboard, Monitor, MousePointer2, PaintBucket, Paintbrush, Pencil, Play, Rainbow, RotateCcw, Sun, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { DesktopWallpaperPanel } from "./DesktopWallpaper";
 import { PcSoftware } from "./PcSoftware";
 
 import { lumia, useAct, useLightLeds, useShortcuts, type Dashboard, type Effect, type Light, type Scheme, type Settings } from "../api";
@@ -353,6 +354,7 @@ export function PcTab({ dashboard, settings }: { dashboard: Dashboard; settings:
   return (
     <section className="ll-pc" aria-label="PC">
       <PcSoftware dashboard={dashboard} />
+      <DesktopWallpaperPanel dashboard={dashboard} settings={settings} />
       {pcLights.length ? (
         <>
           <div className="ll-pc-top">

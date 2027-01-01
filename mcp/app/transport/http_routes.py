@@ -389,6 +389,22 @@ class LumiaHTTPRoutes:
         self.route("PUT", "/api/scenes/{item_id}/wallpaper", wallpaper)
         self.route("POST", "/api/scenes/{item_id}/wallpaper-image", store_wallpaper)
 
+        async def desktop_wallpaper(request: Request):
+            body = await request.json() or {}
+            return await anyio.to_thread.run_sync(
+                scenes.set_desktop_wallpaper, body.get("image_url"), body.get("host")
+            )
+
+        async def store_desktop_wallpaper(request: Request):
+            body = await request.json() or {}
+            return await anyio.to_thread.run_sync(
+                scenes.store_desktop_wallpaper, body.get("content_base64"), body.get("host")
+            )
+
+        # The PC's desktop wallpaper itself, without a scheme: a picture by its URL, or one from the page.
+        self.route("PUT", "/api/desktop-wallpaper", desktop_wallpaper)
+        self.route("POST", "/api/desktop-wallpaper-image", store_desktop_wallpaper)
+
         transitions = self.service.transitions
 
         async def create_transition(request: Request):

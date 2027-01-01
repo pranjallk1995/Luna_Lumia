@@ -3,6 +3,7 @@ import base64
 import unittest
 
 from app.core import tenancy
+from app.core.errors import NotFoundError
 from app.services.application import SceneService, TransitionService
 from app.services.wallpapers import DesktopWallpapers
 from tests.test_schemes import FakeControl, FakeEngine, FakeScenes, FakeTransitions
@@ -90,3 +91,59 @@ class SchemeAppliesItsWallpaperTests(unittest.TestCase):
         with tenancy.acting_as("someone"):
             asyncio.run(self.service.apply("all", None, 2))
         self.assertEqual(self.desktop.shown, [])
+
+
+class StoringTagger:
+    def __init__(self): self.stored = []
+    def store(self, name, tags, content_base64):
+        self.stored.append((name, tags, content_base64))
+        return {"public_url": PAPER}
+
+
+class SetDesktopWallpaperTests(unittest.TestCase):
+    def setUp(self):
+        self.bridges, self.tagger = FakeBridges(), StoringTagger()
+        control = FakeControl()
+        control.lights.list = lambda: [KEYBOARD, BANNER, OTHER_PC, BULB]
+        desktop = DesktopWallpapers(self.bridges, lambda url: b"jpeg", lambda work: work())
+        self.service = SceneService(FakeScenes(), TransitionService(FakeTransitions()), control, FakeEngine(),
+                                    self.tagger, desktop)
+        owner = tenancy.acting_as(tenancy.OWNER)
+        owner.__enter__()
+        self.addCleanup(owner.__exit__, None, None, None)
+
+    def test_a_picture_goes_to_every_pc_or_the_one_named(self):
+        self.assertEqual(self.service.set_desktop_wallpaper(PAPER),
+                         {"image_url": PAPER, "set": ["192.168.1.11", "192.168.1.20"], "failed": {}})
+        self.assertEqual(self.service.set_desktop_wallpaper(PAPER, "192.168.1.20")["set"], ["192.168.1.20"])
+        self.assertEqual([host for host, _, _ in self.bridges.sent], ["192.168.1.11", "192.168.1.20", "192.168.1.20"])
+
+    def test_a_pc_that_did_not_take_it_is_named_and_all_failing_is_an_error(self):
+        self.bridges.refuse = ("192.168.1.20",)
+        self.assertEqual(self.service.set_desktop_wallpaper(PAPER)["failed"], {"192.168.1.20": "unreachable"})
+        with self.assertRaisesRegex(ConnectionError, "unreachable"):
+            self.service.set_desktop_wallpaper(PAPER, "192.168.1.20")
+
+    def test_a_picture_from_the_page_is_stored_in_visia_first(self):
+        self.assertEqual(self.service.store_desktop_wallpaper("aGVsbG8=", "192.168.1.11")["set"], ["192.168.1.11"])
+        self.assertEqual(self.tagger.stored, [("desktop_wallpaper", ["wallpaper", "desktop wallpaper"], "aGVsbG8=")])
+
+    def test_nothing_is_stored_or_sent_when_it_cannot_be_shown(self):
+        with self.assertRaises(NotFoundError):
+            self.service.store_desktop_wallpaper("aGVsbG8=", "10.0.0.9")
+        for content in ("", None):
+            with self.assertRaises(ValueError):
+                self.service.store_desktop_wallpaper(content)
+        for url in ("", None, "ftp://example.com/a.jpg"):
+            with self.assertRaises(ValueError):
+                self.service.set_desktop_wallpaper(url)
+        with tenancy.acting_as("someone"), self.assertRaises(PermissionError):
+            self.service.set_desktop_wallpaper(PAPER)
+        self.assertEqual((self.tagger.stored, self.bridges.sent), ([], []))
+
+    def test_an_unreachable_picture_is_explained(self):
+        def broken(url):
+            raise OSError("down")
+        self.service.desktop.fetch = broken
+        with self.assertRaisesRegex(ValueError, "could not be fetched: down"):
+            self.service.set_desktop_wallpaper(PAPER)

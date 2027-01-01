@@ -30,6 +30,8 @@ assistant setting a scheme. Select it for the sharper video.</em></p>
   with a wallpaper get their own section on the Schemes tab, each shown over its picture. Playing such a scheme on
   a PC's lights also makes it that PC's desktop wallpaper, through the iCUE bridge (update the bridge with
   `bridge/install.ps1` for this).
+- **Desktop wallpaper:** on the PC tab, upload a picture or pick one of your schemes' wallpapers, and it becomes the
+  PC's desktop wallpaper at once, without changing the lights.
 - **Schedules and alarms** at fixed times or relative to sunrise and sunset.
 - **Weather:** your assistant looks up the forecast, and the lights take on the sky outside.
 - **Music:** the lights follow the mood of what Luna Vibia plays, and can pulse on the beat.

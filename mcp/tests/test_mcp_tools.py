@@ -30,6 +30,9 @@ class FakeScenes:
         self.wallpapers.append((scheme_id, wallpaper_url))
         return {"id": scheme_id, "wallpaper_url": wallpaper_url}
 
+    def set_desktop_wallpaper(self, image_url, host=None):
+        return {"image_url": image_url, "set": [host or "192.168.1.11"], "failed": {}}
+
     def playing(self):
         return {3: 7}
 
@@ -131,6 +134,7 @@ class SchemeMCPToolTests(unittest.TestCase):
             "delete_scheme",
             "set_scheme_wallpaper",
             "clear_scheme_wallpaper",
+            "set_desktop_wallpaper",
             "create_transition",
             "delete_transition",
         }
@@ -164,6 +168,13 @@ class SchemeWallpaperMCPToolTests(unittest.TestCase):
         self.assertEqual(self.server.tools["set_scheme_wallpaper"](7, f" {url} ")["wallpaper_url"], url)
         self.server.tools["clear_scheme_wallpaper"](7)
         self.assertEqual(self.service.scenes.wallpapers, [(7, url), (7, None)])
+
+    def test_the_desktop_wallpaper_is_set_without_a_scheme(self):
+        url = "https://visia.example/api/public/images/1"
+        set_wallpaper = self.server.tools["set_desktop_wallpaper"]
+        self.assertEqual(asyncio.run(set_wallpaper(url, "192.168.1.20"))["set"], ["192.168.1.20"])
+        with self.assertRaises(ValueError):
+            asyncio.run(set_wallpaper("file:///etc/passwd"))
 
     def test_wallpaper_urls_must_be_http(self):
         with self.assertRaises(ValueError):

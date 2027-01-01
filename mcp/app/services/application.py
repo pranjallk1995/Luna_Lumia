@@ -966,6 +966,45 @@ class SceneService:
         image = self.tagger.store(stem, [*self.WALLPAPER_TAGS, name.casefold()], content_base64)
         return self.set_wallpaper(scene_id, image["public_url"])
 
+    DESKTOP_TAGS = ("wallpaper", "desktop wallpaper")
+
+    def _desktop_bridges(self, host: str | None) -> list[tuple[str, int]]:
+        """The PCs whose desktop can change (or only ``host``); only the owner's, like their lights."""
+        tenancy.require_owner("Setting the desktop wallpaper")
+        lights = self.control.lights.list()
+        bridges = [bridge for bridge in self.desktop.bridges(lights, lights) if host in (None, bridge[0])]
+        if not bridges:
+            raise NotFoundError(f"No PC{f' at {host}' if host else ''} among your lights")
+        return bridges
+
+    def set_desktop_wallpaper(self, image_url: str | None, host: str | None = None) -> Row:
+        """Make a picture the desktop wallpaper of every PC (or only ``host``) now, leaving the lights alone.
+
+        Answers which PCs took it ("set") and why others did not ("failed"); raises when none did.
+        """
+        image_url = Validators.image_url(image_url)
+        if not image_url:
+            raise ValueError("Send the wallpaper's image_url.")
+        bridges = self._desktop_bridges(host)
+        try:
+            outcome = self.desktop.put(image_url, bridges)
+        except (OSError, ValueError) as error:
+            raise ValueError(f"The wallpaper could not be fetched: {error}") from error
+        failed = {pc: reason for pc, reason in outcome.items() if reason}
+        if len(failed) == len(outcome):
+            raise ConnectionError("; ".join(dict.fromkeys(failed.values())))
+        return {"image_url": image_url, "set": [pc for pc in outcome if pc not in failed], "failed": failed}
+
+    def store_desktop_wallpaper(self, content_base64: str, host: str | None = None) -> Row:
+        """Store a picture from the page in Luna Visia, then make it the desktop wallpaper."""
+        if not self.tagger:
+            raise ValueError(NO_VISIA)
+        if not isinstance(content_base64, str) or not content_base64:
+            raise ValueError("Send the wallpaper as content_base64.")
+        self._desktop_bridges(host)  # before storing a picture no PC could show
+        image = self.tagger.store("desktop_wallpaper", list(self.DESKTOP_TAGS), content_base64)
+        return self.set_desktop_wallpaper(image["public_url"], host)
+
     def delete(self, scene_id: int) -> None:
         if self.get(scene_id)["is_preset"]:
             raise ValueError("Built-in schemes can't be deleted")
